@@ -1,3 +1,4 @@
+import { MAX_VIDEO_SECONDS } from '../shared/modelCatalog.js';
 import type {GenerationRequest} from './providers.js';
 import {HttpError} from './errors.js';
 
@@ -33,7 +34,7 @@ export function describeOpenRouter(item:Record<string,unknown>):{capabilities?:C
   };
   const references=parameters.input_references;
   const acceptsReferences=Boolean(references&&(references.type!=='range'||references.max>0));
-  return{parameters,capabilities:{...audioCapabilities,aspectRatios:options('aspect_ratio'),resolutions:options('resolution'),counts:parameters.n?numbers('n',4):[1],...(parameters.duration?{durations:numbers('duration',30)}:{}),referenceFields:acceptsReferences?['input_references']:[],requiredInputs:references?.type==='range'&&references.min>0?['input_references']:[]}};
+  return{parameters,capabilities:{...audioCapabilities,aspectRatios:options('aspect_ratio'),resolutions:options('resolution'),counts:parameters.n?numbers('n',4):[1],...(parameters.duration?{durations:numbers('duration',MAX_VIDEO_SECONDS)}:{}),referenceFields:acceptsReferences?['input_references']:[],requiredInputs:references?.type==='range'&&references.min>0?['input_references']:[]}};
  }
  // Older catalogs still expose these arrays. A string[] of parameter names alone
  // cannot be used to infer allowable values or unsupported fields.

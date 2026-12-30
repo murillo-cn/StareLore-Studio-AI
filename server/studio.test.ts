@@ -1,3 +1,4 @@
+import { PERSONAL_PROJECT } from '../shared/studio.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -92,8 +93,8 @@ test('mudanças feitas no Explorer aparecem ao atualizar', async () => {
     await mkdir(join(clients, 'Cliente Novo', 'Pasta Solta'));
     await cp(join(clients, 'Cliente Novo', 'Renomeado'), join(clients, 'Cliente Novo', 'Renomeado - Copia'), { recursive: true });
     const overview = await s.call<StudioOverview>('/api/studio/refresh', 'POST', {});
-    assert.deepEqual(overview.projects.map(item => item.name).sort(), ['Pasta Solta', 'Renomeado', 'Renomeado - Copia']);
-    assert.equal(new Set(overview.projects.map(item => item.id)).size, 3);
+    assert.deepEqual(overview.projects.map(item => item.name).sort(), ['Pasta Solta', 'Projeto pessoal', 'Renomeado', 'Renomeado - Copia']);
+    assert.equal(new Set(overview.projects.map(item => item.id)).size, 4);
     const moved = overview.projects.find(item => item.name === 'Renomeado')!;
     assert.equal(moved.id, project.id); assert.equal(moved.client, 'Cliente Novo');
     const files = (await s.call<{ files: StudioFile[] }>(`/api/studio/projects/${project.id}/files`)).files;
@@ -160,7 +161,9 @@ test('renomear, mover, apagar, Range e caminhos hostis', async () => {
     assert.equal((await s.call<StudioProject>(`/api/studio/projects/${project.id}`)).images, 1, 'o que nasce num Space fica no projeto dono');
     await assert.rejects(s.call(`/api/studio/projects/${project.id}`, 'PATCH', { naming: '{hacker}' }));
     await s.call(`/api/studio/projects/${project.id}`, 'DELETE');
-    assert.equal((await s.call<StudioOverview>('/api/studio/overview')).projects.length, 0);
+    // O projeto pessoal nasce sozinho, uma vez só, e não vai para a Lixeira.
+    for (let time = 0; time < 2; time++) assert.deepEqual((await s.call<StudioOverview>('/api/studio/overview')).projects.map(item => item.id), [PERSONAL_PROJECT]);
+    await assert.rejects(s.call(`/api/studio/projects/${PERSONAL_PROJECT}`, 'DELETE'), /fica sempre no app/);
     await assert.rejects(s.app.projects.save({ id: project.id, name: 'fantasma', nodes: [], edges: [], motion: (await import('../shared/emptyMotion.js')).createEmptyMotionScene() }), /não encontrado/);
   } finally { await s.clean(); }
 });

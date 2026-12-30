@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.6.0 (2026-12-30)
+
+- Régua de duração até 60 s, proporção e qualidade em painéis, projeto pessoal sempre presente, menu de blocos no ponteiro do Space e tela vazia parada
+
 ## 1.5.0 (2026-12-30)
 
 - Conectar ficou guiado: passo a passo de cada provedor com o link da página certa, e botões Instalar e Entrar para Claude e GPT

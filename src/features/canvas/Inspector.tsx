@@ -1,3 +1,4 @@
+import { DurationPicker } from '../../components/Options';
 import { modelDisplayName, modelSettings, videoDurationChoices } from '../../../shared/modelCatalog';
 import { useCatalogModel } from '../../lib/modelCatalog-context';
 import { t } from '../../lib/i18n';
@@ -34,7 +35,7 @@ export function Inspector({ node, references, onClose, onChange, onModel, onGene
         {resolutions.length > 0 && <label className="form-field">{t('Resolução')}<Select label={t('Resolução da geração')} value={settings.resolution} options={resolutions.map(value => ({ value, label: value }))} onChange={resolution => onChange({ resolution })} /></label>}
       </div>}
       {generation && node.kind === 'video' && (durations.length > 0 || capabilities?.audio) && <div className="inspector-video-options">
-        {durations.length > 0 && <label className="form-field">{t('Duração')}<fieldset className="quality-select" disabled={node.generationStatus === 'running'}><Select label={t('Duração do vídeo')} value={String(settings.duration ?? durations[0])} options={durations.map(value => ({ value: String(value), label: `${value}s` }))} onChange={duration => onChange({ duration: Number(duration) })}/></fieldset></label>}
+        {durations.length > 0 && <label className="form-field">{t('Duração')}<fieldset className="quality-select" disabled={node.generationStatus === 'running'}><DurationPicker label={t('Duração do vídeo')} className="select-control" value={settings.duration} choices={durations} onChange={duration => onChange({ duration })}/></fieldset></label>}
         {capabilities?.audio && <AudioToggle enabled={settings.generateAudio ?? true} disabled={node.generationStatus === 'running'} onChange={generateAudio => onChange({generateAudio})}/>}
       </div>}
       {generation && counts.length > 1 && <label className="form-field">{t('Quantidade')}<Select label={t('Quantidade da geração')} value={String(settings.count)} options={counts.map(value => ({ value: String(value), label: String(value) }))} onChange={count => onChange({ count: Number(count) })} /></label>}

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LIBRARY_KINDS, PROJECT_COLORS, type FileStatus, type LibraryKind, type StudioFile, type StudioProject, type StudioSpace, type TrashItem } from '../../../shared/studio';
-import { Eye } from '../../components/Brand';
+import { LIBRARY_KINDS, PERSONAL_PROJECT, PROJECT_COLORS, type FileStatus, type LibraryKind, type StudioFile, type StudioProject, type StudioSpace, type TrashItem } from '../../../shared/studio';
 import { Icon, type IconName } from '../../components/Icon';
 import { IconButton, Menu, type MenuItem } from '../../components/ui';
 import { Composer, loadDraft, storeDraft, type Draft } from './Composer';
@@ -17,7 +16,7 @@ const Cover = ({ cover, icon = 'folder' }: { cover?: { url: string; kind: 'image
 
 function useProjectMenu() {
   const { open, dialog, attempt, notify } = useStudio();
-  const items = (project: StudioProject): MenuItem[] => [{ label: 'Abrir em nova aba', value: 'tab', icon: 'plus' }, { label: project.pinned ? 'Desafixar' : 'Fixar no topo', value: 'pin', icon: 'pin' }, { label: 'Cor', value: 'color', icon: 'circle', children: PROJECT_COLORS.map((color, index) => ({ label: `Cor ${index + 1}`, value: `color:${color}`, className: `st-color-${index}` })) }, { label: 'Nome, cliente e arquivos', value: 'edit', icon: 'sliders' }, { label: 'Abrir pasta no computador', value: 'folder', icon: 'folder' }, { label: 'Mandar para a Lixeira', value: 'delete', icon: 'trash', danger: true, separator: true }];
+  const items = (project: StudioProject): MenuItem[] => [{ label: 'Abrir em nova aba', value: 'tab', icon: 'plus' }, { label: project.pinned ? 'Desafixar' : 'Fixar no topo', value: 'pin', icon: 'pin' }, { label: 'Cor', value: 'color', icon: 'circle', children: PROJECT_COLORS.map((color, index) => ({ label: `Cor ${index + 1}`, value: `color:${color}`, className: `st-color-${index}` })) }, { label: 'Nome, cliente e arquivos', value: 'edit', icon: 'sliders' }, { label: 'Abrir pasta no computador', value: 'folder', icon: 'folder' }, ...(project.id === PERSONAL_PROJECT ? [] : [{ label: 'Mandar para a Lixeira', value: 'delete', icon: 'trash' as const, danger: true, separator: true }])];
   const run = (project: StudioProject, value: string) => {
     if (value === 'tab') open({ view: 'projeto', projectId: project.id }, true);
     else if (value === 'pin') void attempt(() => studio(`/projects/${project.id}`, 'PATCH', { pinned: !project.pinned }));
@@ -29,7 +28,7 @@ function useProjectMenu() {
 }
 function useSorted(query = '') {
   const { data, preferences: { sort } } = useStudio(), term = plain(query.trim());
-  return useMemo(() => data.projects.filter(item => !term || plain(`${item.client} ${item.name}`).includes(term)).sort((a, b) => Number(b.pinned) - Number(a.pinned) || (sort === 'recentes' ? b.updatedAt.localeCompare(a.updatedAt) : (sort === 'cliente' ? a.client.localeCompare(b.client, 'pt-BR') : 0) || a.name.localeCompare(b.name, 'pt-BR'))), [data, sort, term]);
+  return useMemo(() => data.projects.filter(item => !term || plain(`${item.client} ${item.name}`).includes(term)).sort((a, b) => Number(b.id === PERSONAL_PROJECT) - Number(a.id === PERSONAL_PROJECT) || Number(b.pinned) - Number(a.pinned) || (sort === 'recentes' ? b.updatedAt.localeCompare(a.updatedAt) : (sort === 'cliente' ? a.client.localeCompare(b.client, 'pt-BR') : 0) || a.name.localeCompare(b.name, 'pt-BR'))), [data, sort, term]);
 }
 const SORTS = [{ value: 'nome', label: 'A a Z' }, { value: 'recentes', label: 'Últimos editados' }, { value: 'cliente', label: 'Por cliente' }] as const;
 function SortMenu({ className, children }: { className: string; children: ReactNode }) { const { preferences, prefer } = useStudio(); return <Menu label="Ordenar projetos" className={className} align="end" trigger={children} items={SORTS.map(item => ({ ...item, selected: preferences.sort === item.value }))} onSelect={sort => prefer({ sort: sort as typeof preferences.sort })}/>; }
@@ -79,11 +78,11 @@ const TOOLS: { id: string; label: string; hint: string; icon: IconName; color: s
   { id: 'cinema', label: 'Cinema', hint: 'Gênero, câmera, lente, luz e movimento', icon: 'clapper', color: 'var(--accent-text)' }, { id: 'space', label: 'Space', hint: 'Canvas de blocos conectados', icon: 'space', color: '#A78BFA' },
   { id: 'motion', label: 'Motion', hint: 'Texto e gráficos animados', icon: 'motion', color: '#FACC15' }, { id: 'biblioteca', label: 'Biblioteca', hint: 'Personagens, estilos, produtos e locais', icon: 'book', color: '#17C3B2' },
 ];
-function useTool(project: string) {
+function useTool() {
   const { open, dialog, data } = useStudio();
   return (id: string) => {
     if (id === 'biblioteca') return open({ view: 'biblioteca' });
-    const owner = data.projects.find(item => item.id === project) ?? data.projects[0];
+    const owner = data.projects.find(item => item.id === PERSONAL_PROJECT) ?? data.projects[0];
     if (!owner) return dialog({ type: 'project' });
     if (id === 'space') return dialog({ type: 'space', projectId: owner.id });
     if (id === 'motion') return open({ view: 'motion', projectId: owner.id, spaceId: owner.id });
@@ -94,19 +93,19 @@ function useTool(project: string) {
 // ----------------------------------------------------------------- páginas
 type PageProps = { place: Place; active: boolean; lastProject: string; onSearch: () => void };
 export function Home({ active, lastProject, onSearch }: PageProps) {
-  const { data, open, dialog } = useStudio(), tool = useTool(lastProject), { files } = useFiles(undefined, active), hour = new Date().getHours();
+  const { data, open, dialog } = useStudio(), tool = useTool(), { files } = useFiles(undefined, active), hour = new Date().getHours();
   const recent = useMemo(() => [...data.projects].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 7), [data]), spaces = spacesOf(data.projects).slice(0, 8), latest = useMemo(() => files.slice(0, 24), [files]);
   return <div className="st-scroll st-home"><h1 className="brand-title">{hour < 5 ? 'Boa madrugada' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'}, bora criar</h1>
     <button className="st-ask" onClick={onSearch}><Icon name="search" size={17}/><span>Buscar projeto, arquivo ou prompt</span><kbd>Ctrl K</kbd></button>
     <div className="st-tiles">{TOOLS.map(item => <button key={item.id} onClick={() => tool(item.id)}><i style={{ color: item.color, background: `color-mix(in srgb, ${item.color} 14%, transparent)` }}><Icon name={item.icon} size={21}/></i>{item.label}</button>)}</div>
-    {data.projects.length ? <><div className="st-home-row"><section className="st-panel"><h2><button onClick={() => open({ view: 'projetos' })}>Projetos<Icon name="chevron-right" size={13}/></button><IconButton icon="plus" label="Novo projeto" onClick={() => dialog({ type: 'project' })}/></h2>{recent.map(item => <button key={item.id} className="st-row" onClick={event => open({ view: 'projeto', projectId: item.id }, newTab(event))}><i className="st-square" style={{ background: item.color }}/><span>{item.name}</span>{item.pinned && <Icon name="pin" size={12}/>}</button>)}</section>
+    {data.projects.some(item => item.id !== PERSONAL_PROJECT || item.images + item.videos + item.audios > 0) ? <><div className="st-home-row"><section className="st-panel"><h2><button onClick={() => open({ view: 'projetos' })}>Projetos<Icon name="chevron-right" size={13}/></button><IconButton icon="plus" label="Novo projeto" onClick={() => dialog({ type: 'project' })}/></h2>{recent.map(item => <button key={item.id} className="st-row" onClick={event => open({ view: 'projeto', projectId: item.id }, newTab(event))}><i className="st-square" style={{ background: item.color }}/><span>{item.name}</span>{item.pinned && <Icon name="pin" size={12}/>}</button>)}</section>
       <section className="st-panel"><h2><button onClick={() => open({ view: 'spaces' })}>Spaces<Icon name="chevron-right" size={13}/></button><IconButton icon="plus" label="Novo Space" onClick={() => dialog({ type: 'space', projectId: lastProject })}/></h2><div className="st-strip">{spaces.map(space => <SpaceCard key={space.id} space={space} showProject/>)}</div></section></div>
       {latest.length > 0 && <Section title="Arquivos recentes" onAll={() => open({ view: 'arquivos' })}><Files files={latest} all={files} active={active} by="none" showProject empty=""/></Section>}</>
       : <div className="st-welcome"><img src="/arte/generos/epic.jpg" alt=""/><h2 className="brand-title">Crie o primeiro projeto</h2><p>Cada projeto é uma pasta no seu computador, com Imagens, Videos, Audios e Referencias.</p><button className="button primary" onClick={() => dialog({ type: 'project' })}>Novo projeto</button></div>}
   </div>;
 }
-export function Tools({ lastProject }: PageProps) {
-  const tool = useTool(lastProject), { data } = useStudio(), project = data.projects.find(item => item.id === lastProject) ?? data.projects[0], [query, setQuery] = useState(''), shown = TOOLS.filter(item => plain(`${item.label} ${item.hint}`).includes(plain(query)));
+export function Tools() {
+  const tool = useTool(), { data } = useStudio(), project = data.projects.find(item => item.id === PERSONAL_PROJECT) ?? data.projects[0], [query, setQuery] = useState(''), shown = TOOLS.filter(item => plain(`${item.label} ${item.hint}`).includes(plain(query)));
   return <div className="st-scroll st-tools"><Header title="Criar"><label className="st-search"><Icon name="search" size={14}/><input aria-label="Buscar ferramenta" placeholder="Buscar ferramenta" value={query} onChange={event => setQuery(event.target.value)}/></label></Header>{project && <p className="muted st-note">Abre em <strong>{project.name}</strong>. Dá para trocar o projeto na própria tela.</p>}
     <div className="st-tool-list">{shown.map(item => <button key={item.id} onClick={() => tool(item.id)}><i style={{ color: item.color, background: `color-mix(in srgb, ${item.color} 14%, transparent)` }}><Icon name={item.icon} size={20}/></i><span><strong>{item.label}</strong>{item.hint}</span></button>)}</div></div>;
 }
@@ -190,7 +189,7 @@ export function Create({ place, active }: PageProps) {
   return <div className="st-create"><header className="st-create-top"><Menu label="Trocar de projeto" className="st-tool" trigger={<><i className="st-square" style={{ background: project.color }}/><span>{project.name}</span><Icon name="chevron-down" size={12}/></>} items={data.projects.map(item => ({ label: item.name, value: item.id, selected: item.id === project.id }))} onSelect={id => go({ view: 'criar', projectId: id, mode })}/>
       <nav className="st-tabs" aria-label="Modos">{MODES.map(item => <button key={item.id} className={mode === item.id ? 'on' : ''} aria-current={mode === item.id ? 'page' : undefined} onClick={() => go({ view: 'criar', projectId, mode: item.id })}><Icon name={item.icon} size={15}/>{item.label}</button>)}</nav>
       <Toolbar state={state}/><button className="button" onClick={() => open({ view: 'projeto', projectId })}><Icon name="folder" size={15}/>Ver projeto</button></header>
-    <div className="st-scroll with-composer">{loaded && <Files key={mode} files={state.visible} all={files} records={state.on ? [] : records.filter(record => mode === 'cinema' ? record.mode === 'cinema' : record.kind === (mode === 'imagem' ? 'image' : 'video'))} projectId={projectId} active={active} by="day" mode={mode} folders={project.folders} empty={state.on ? <Empty icon="image">Nada com esse filtro.</Empty> : <><Eye size={60}/><div>O que você gerar aparece aqui e na pasta do projeto.</div></>}/>}</div>
+    <div className="st-scroll with-composer">{loaded && <Files key={mode} files={state.visible} all={files} records={state.on ? [] : records.filter(record => mode === 'cinema' ? record.mode === 'cinema' : record.kind === (mode === 'imagem' ? 'image' : 'video'))} projectId={projectId} active={active} by="day" mode={mode} folders={project.folders} empty={state.on ? <Empty icon="image">Nada com esse filtro.</Empty> : <Empty icon={MODES.find(item => item.id === mode)!.icon}>O que você gerar aparece aqui e na pasta do projeto.</Empty>}/>}</div>
     {draft && <Composer key={projectId + mode} projectId={projectId} folders={project.folders} mode={mode} models={models} configured={configured} accounts={accounts} draft={draft} onDraft={setDraft} onStarted={() => { watch(projectId); void load().catch(() => undefined); }} onConnect={() => settings(draft.provider)} notify={notify}/>}</div>;
 }
 export function Page(props: PageProps) {
@@ -198,6 +197,6 @@ export function Page(props: PageProps) {
   if (BROWSE.includes(view)) return <Browse {...props}/>;
   if (view === 'criar') return <Create {...props}/>;
   if (view === 'biblioteca') return <LibraryPage {...props}/>;
-  if (view === 'ferramentas') return <Tools {...props}/>;
+  if (view === 'ferramentas') return <Tools/>;
   return <Home {...props}/>;
 }

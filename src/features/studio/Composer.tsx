@@ -3,6 +3,7 @@ import type { Accounts, Cost, GenerationRecord, StudioFile, StudioMode } from '.
 
 import { PROVIDER_IDS, modelDisplayName, modelOn, modelSettings, videoDurationChoices, type CatalogModel, type ModelProvider } from '../../../shared/modelCatalog';
 import { api } from '../../lib/api';
+import { DurationPicker, QualityPicker, RatioPicker, Stepper } from '../../components/Options';
 import { Icon } from '../../components/Icon';
 import { Menu, Modal } from '../../components/ui';
 import { ModelLogo } from '../../components/ModelLogo';
@@ -88,7 +89,6 @@ export function Composer({ projectId, folders, mode, models, configured, account
     catch (error) { notify(started ? `${started} de ${draft.takes} takes enviados. ${message(error)}` : message(error)); } finally { setBusy(false); }
   };
   const chip = (label: string, value: string, options: { value: string; label: string }[], change: (value: string) => void) => options.length > 1 && <Menu key={label} label={label} className="st-chip" trigger={<>{options.find(item => item.value.toLowerCase() === value.toLowerCase())?.label ?? value}<Icon name="chevron-down" size={11}/></>} items={options.map(item => ({ ...item, selected: item.value.toLowerCase() === value.toLowerCase() }))} onSelect={change}/>;
-  const plain = (values?: string[]) => (values ?? []).map(value => ({ value, label: value }));
   const genre = CINEMA[0].choices.find(choice => choice.id === draft.choices.genre) ?? CINEMA[0].choices[0], preset = PRESETS.find(choice => choice.id === draft.choices.preset) ?? PRESETS[0];
   const switchKind = (kind: 'image' | 'video') => { const other = draft.provider === 'higgsfield' ? undefined : modelOn(models, draft.provider, kind, undefined, draft.references.length); set({ kind, model: other?.model.id ?? DEFAULT_MODELS.cinema[kind], provider: other ? draft.provider : 'higgsfield' }); };
   return <section className={`st-composer ${dragging ? 'dragging' : ''}`} aria-label="Criar" onDragOver={event => { event.preventDefault(); event.stopPropagation(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); event.stopPropagation(); setDragging(false); void addFiles([...event.dataTransfer.files]); }}>
@@ -106,14 +106,14 @@ export function Composer({ projectId, folders, mode, models, configured, account
       <ProviderChip provider={draft.provider} accounts={accounts} configured={configured} routes={routes} takes={draft.takes} short={short} onPick={(provider, route) => set({ provider, model: route.model.id })}/>
       {short && <span className="st-short" role="status">Saldo menor que o preço</span>}
       <button className="st-chip st-model" onClick={() => setPicker('model')}><ModelLogo model={draft.model}/>{model?.name.split(' — ')[0] ?? modelDisplayName(draft.model)}</button>
-      {chip('Proporção', settings.aspectRatio, plain(caps?.aspectRatios ?? ['16:9', '9:16', '1:1', '4:3', '3:4']), aspectRatio => set({ aspectRatio }))}
-      {chip('Qualidade', settings.resolution, plain(caps?.resolutions ?? ['1K', '2K', '4K']), resolution => set({ resolution }))}
-      {chip('Duração', String(settings.duration ?? ''), durations.map(value => ({ value: String(value), label: `${value}s` })), value => set({ duration: Number(value) }))}
+      <RatioPicker label="Proporção" className="st-chip" value={settings.aspectRatio} options={caps?.aspectRatios ?? ['16:9', '9:16', '1:1', '4:3', '3:4']} onChange={aspectRatio => set({ aspectRatio })}/>
+      <QualityPicker label="Qualidade" className="st-chip" value={settings.resolution} options={caps?.resolutions ?? ['1K', '2K', '4K']} onChange={resolution => set({ resolution })}/>
+      <DurationPicker label="Duração" className="st-chip" value={settings.duration} choices={durations} onChange={duration => set({ duration })}/>
       {settings.generateAudio !== undefined && <button className={`st-chip ${settings.generateAudio ? 'on' : ''}`} aria-pressed={settings.generateAudio} onClick={() => set({ generateAudio: !settings.generateAudio })}><Icon name="volume" size={13}/>{settings.generateAudio ? 'Com som' : 'Sem som'}</button>}
       {mode === 'cinema' && CINEMA.slice(1).filter(control => draft.kind === 'video' || !control.videoOnly).map(control => { const value = draft.choices[control.id] ?? control.choices[0].id, choice = control.choices.find(item => item.id === value) ?? control.choices[0]; return <Menu key={control.id} label={control.label} className={`st-chip ${draft.choices[control.id] && choice.direction ? 'on' : ''}`} trigger={<>{draft.choices[control.id] && choice.direction ? choice.name : control.label}<Icon name="chevron-down" size={11}/></>} items={control.choices.map(item => ({ label: item.name, value: item.id, selected: item.id === value }))} onSelect={next => set({ choices: { ...draft.choices, [control.id satisfies ControlId]: next } })}/>; })}
       <button className={`st-chip ${draft.title ? 'on' : ''}`} onClick={() => setPicker('name')}><Icon name="text" size={13}/>{draft.title || 'Nome da cena'}</button>
       <Menu label="Pasta de destino" className={`st-chip ${draft.folder ? 'on' : ''}`} trigger={<><Icon name="folder" size={13}/>{draft.folder || 'Pasta'}<Icon name="chevron-down" size={11}/></>} items={[{ label: 'Fora das pastas', value: '', selected: !draft.folder }, ...[...new Set([...folders, ...(draft.folder ? [draft.folder] : [])])].map(name => ({ label: name, value: name, selected: name === draft.folder }))]} onSelect={folder => set({ folder })}/>
-      {chip('Takes', String(draft.takes), [1, 2, 3, 4].map(value => ({ value: String(value), label: value === 1 ? '1 take' : `${value} takes` })), value => set({ takes: Number(value) }))}
+      <Stepper label="Takes" icon="layers" className="st-chip" value={draft.takes} max={4} onChange={takes => set({ takes })}/>
     </div>
     <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={event => { void addFiles([...event.target.files ?? []]); event.target.value = ''; }}/>
     <ChoiceGrid title="Gênero" open={picker === 'genre'} onClose={() => setPicker(null)} folder="generos" choices={CINEMA[0].choices} value={genre.id} onChange={value => set({ choices: { ...draft.choices, genre: value } })}/>

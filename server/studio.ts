@@ -31,7 +31,7 @@ function openFolder(path: string) {
 }
 
 export function createStudioRoutes({ store, library, generation, providers, accounts, dataDirectory, version, readJson }: Context) {
-  const overview = async (): Promise<StudioOverview> => ({ version, workspace: store.directory, clients: store.clients(), projects: (await Promise.all(store.projects().map(project => library.summary(project)))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
+  const overview = async (): Promise<StudioOverview> => (store.ensurePersonal(), { version, workspace: store.directory, clients: store.clients(), projects: (await Promise.all(store.projects().map(project => library.summary(project)))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
   const summary = (id: string) => library.summary(store.project(id));
 
   return async (request: IncomingMessage, url: URL): Promise<{ status: number; body: unknown } | null> => {

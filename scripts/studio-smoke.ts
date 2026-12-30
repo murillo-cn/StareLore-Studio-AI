@@ -60,12 +60,16 @@ try {
   // Imagem, dois takes, numa aba própria
   await create('Imagem'); await front.getByLabel('Prompt').fill('Detetive parado na chuva'); await page.getByText('4 créditos').waitFor();
   await front.getByRole('button', { name: 'Nome da cena' }).click(); await page.getByLabel('Cena', { exact: true }).fill('S01 Detetive'); await page.getByRole('button', { name: 'Pronto' }).click();
-  await front.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '2 takes' }).click(); await page.getByText('8 créditos').waitFor();
+  await front.getByRole('button', { name: 'Proporção', exact: true }).click(); await shot('04b-proporcao'); await page.keyboard.press('Escape');
+  await front.getByRole('group', { name: 'Takes' }).getByRole('button', { name: 'Mais um' }).click(); await page.getByText('8 créditos').waitFor();
   await front.locator('.st-generate').click(); await front.locator('.st-working .brand-spin').first().waitFor(); await shot('02-gerando'); await cards(2); await shot('02-imagem');
   assert.equal((await readdir(join(workspace, 'Clientes/Pessoal/Curta Noir/Imagens'))).length, 2);
   // Animar leva a imagem para o Vídeo e troca a rota do modelo
   await front.locator('.st-card-media').first().click(); await page.getByText('Copiar', { exact: true }).waitFor(); await shot('03-detalhe');
   await page.locator('.st-info').getByRole('button', { name: 'Animar' }).click(); await front.locator('.st-refs img').waitFor();
+  // Duração na régua
+  const seconds = front.getByRole('button', { name: 'Duração', exact: true }), short = await seconds.innerText(); await seconds.click(); const ruler = page.getByRole('slider', { name: 'Duração' }); await ruler.press('End'); await shot('04a-duracao'); await page.waitForFunction(text => document.querySelector('.st-page.on [aria-label="Duração"]')?.textContent !== text, short);
+  await ruler.press('Home'); await page.keyboard.press('Escape'); await ruler.waitFor({ state: 'detached' });
   await front.getByLabel('Prompt').fill('Ele vira o rosto devagar'); await front.locator('.st-look').click(); await shot('04-movimentos'); await page.getByRole('button', { name: 'Dolly zoom' }).click();
   await front.locator('.st-generate').click(); await cards(1); await shot('05-video');
   const video = sent.at(-1)!; assert.match(video.url, /image-to-video/); assert.match(String(video.body.prompt), /^Ele vira o rosto devagar\n\nDolly zoom/);
@@ -92,6 +96,13 @@ try {
   // Space em aba: enviar, editar, voltar e fechar salvando
   await front.locator('.st-card').last().hover(); await front.locator('.st-card').last().locator('.st-more').click(); await page.getByRole('menuitem', { name: 'Enviar ao Space' }).click(); await page.getByText('Enviado ao Space.').waitFor();
   await front.locator('.st-space-cover').click(); const frame = front.frameLocator('iframe'); await frame.locator('.canvas-node').first().waitFor(); await page.waitForTimeout(600); await shot('11-space');
+  // Botão direito, duplo clique e N abrem o menu no ponteiro; o nó nasce ali
+  const nodes = frame.locator('.canvas-node'), many = await nodes.count(), area = (await frame.locator('.canvas-area').boundingBox())!, menu = frame.locator('.add-panel.at-pointer'), spot = { x: 180, y: area.height - 160 };
+  await frame.locator('.canvas-area').click({ button: 'right', position: spot }); await menu.waitFor(); await page.waitForTimeout(200); await shot('11b-menu'); await menu.press('Escape'); await menu.waitFor({ state: 'detached' });
+  for (let step = 0; step < 5; step++) await frame.getByRole('button', { name: 'Diminuir zoom' }).click();
+  await frame.locator('.canvas-area').dblclick({ position: { x: 140, y: 120 } }); await menu.waitFor(); await page.waitForTimeout(100); await page.keyboard.type('texto'); await page.keyboard.press('Enter'); await menu.waitFor({ state: 'detached' });
+  await page.waitForTimeout(400); assert.equal(await nodes.count(), many + 1); const born = (await nodes.last().boundingBox())!; assert.ok(Math.abs(born.x - area.x - 140) < 6 && Math.abs(born.y - area.y - 120) < 6, `nó longe do clique: ${JSON.stringify([born, area])}`); await shot('11c-no');
+  await frame.locator('.canvas-area').click({ position: { x: 100, y: 60 } }); await page.keyboard.press('n'); await menu.waitFor(); await page.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' });
   await frame.getByRole('button', { name: 'Voltar ao Estúdio' }).first().click(); await front.getByRole('heading', { name: 'Curta Noir' }).waitFor(); assert.equal(await page.locator('.st-tab').count(), 3);
   await create('Motion'); await front.frameLocator('iframe').locator('.app-header').waitFor(); await page.waitForTimeout(900); await shot('12-motion');
   const motion = front.frameLocator('iframe'); await motion.getByRole('button', { name: 'Criar com IA' }).first().click(); await motion.getByLabel('Prompt').fill('Abertura de 3 segundos'); await motion.getByText('84% usado').waitFor(); await shot('12b-motion-claude');
@@ -99,6 +110,8 @@ try {
   await page.locator('.st-tab.on .st-tab-close').click(); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 3);
   // As abas voltam depois de recarregar
   await page.goto(base); await page.locator('.st-tab').nth(2).waitFor(); await front.locator('.st-card').first().waitFor(); await shot('13-inicio');
+  // Ferramentas do início abrem no projeto pessoal, não no último projeto
+  await front.locator('.st-tiles').getByRole('button', { name: 'Vídeo', exact: true }).click(); await front.getByRole('button', { name: 'Trocar de projeto' }).getByText('Projeto pessoal').waitFor(); assert.equal(await front.locator('.brand-spin').count(), 0); await shot('13b-pessoal'); await page.locator('.st-tab.on .st-tab-close').click(); await pin('Início');
   await page.keyboard.press('Control+k'); await page.getByLabel('Buscar em tudo').fill('detetive'); await page.getByRole('option').nth(1).waitFor(); await shot('14-busca'); await page.keyboard.press('Enter'); await page.locator('.st-detail').waitFor(); await page.keyboard.press('Escape');
   await pin('Projetos'); await front.locator('.st-project').first().waitFor(); await shot('15-projetos');
   // Dois projetos abertos ao mesmo tempo, cada um na sua aba; trocar guarda onde cada um estava
@@ -113,8 +126,8 @@ try {
   await pin('Projetos'); await front.locator('.st-side-list').getByRole('button', { name: 'Trailer Neon', exact: true }).click(); await front.getByRole('heading', { name: 'Trailer Neon' }).waitFor(); await create('Vídeo'); await front.getByLabel('Prompt').fill('Letreiro acende na chuva');
   await front.locator('.st-provider').click(); await page.locator('.st-route').getByText('700 créditos').waitFor(); await page.locator('.st-route').getByText('US$ 0,20').waitFor(); await shot('18b-provedores');
   await page.locator('.st-route', { hasText: 'Magnific' }).click(); await front.locator('.st-provider').getByText('1.200 créditos').waitFor(); await front.locator('.st-generate').getByText('700 créditos').waitFor();
-  await front.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '2 takes' }).click(); await front.getByText('Saldo menor que o preço').waitFor(); await shot('18c-saldo');
-  await front.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '1 take' }).click(); await front.locator('.st-generate').click(); await cards(1);
+  await front.getByRole('group', { name: 'Takes' }).getByRole('button', { name: 'Mais um' }).click(); await front.getByText('Saldo menor que o preço').waitFor(); await shot('18c-saldo');
+  await front.getByRole('group', { name: 'Takes' }).getByRole('button', { name: 'Menos um' }).click(); await front.locator('.st-generate').click(); await cards(1);
   assert.match(sent.at(-1)!.url, /api\.magnific\.com\/v2\/videos\/generate\//);
   await page.locator('.st-bar').getByRole('button', { name: 'Saldos e limites' }).hover(); await page.locator('.st-accounts').getByText('84% usado').waitFor(); await page.locator('.st-accounts').getByText('US$ 18,40').waitFor(); assert.match(await page.locator('.st-account.on').innerText(), /Magnific/); await page.waitForTimeout(200); await shot('18d-saldos');
   await front.getByLabel('Prompt').hover(); await page.locator('.st-accounts').waitFor({ state: 'detached' });

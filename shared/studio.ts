@@ -29,6 +29,8 @@ export interface StudioFile {
   favorite: boolean; status: FileStatus; tags: string[]; library?: LibraryKind; projectId: string; projectName: string; client: string;
   generation?: GenerationRecord;
 }
+/** Sempre existe: é onde caem as criações feitas fora de um projeto. */
+export const PERSONAL_PROJECT = 'projeto-pessoal';
 export interface StudioProject {
   id: string; name: string; client: string; folder: string; updatedAt: string; naming: string;
   images: number; videos: number; audios: number; cover?: { url: string; kind: 'image' | 'video' };

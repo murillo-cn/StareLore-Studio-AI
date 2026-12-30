@@ -60,3 +60,10 @@ test('audio follows model defaults, preserves explicit off, and clears on unsupp
  assert.equal(modelSettings({...video,capabilities:{audio:false}},{...current,generateAudio:true}).generateAudio,undefined);
  assert.equal(modelSettings({...video,kind:'image'},{...current,generateAudio:true}).generateAudio,undefined);
 });
+
+test('Long takes keep every duration the model offers, up to 60 seconds', () => {
+  const video = (capabilities: CatalogModel['capabilities']): CatalogModel => ({ ...route('openrouter', capabilities), kind: 'video' });
+  assert.equal(videoDurationChoices(video({ durationRange: { min: 2, max: 45 } })).at(-1), 45);
+  assert.equal(videoDurationChoices(video({ durationRange: { min: 3, max: 360 } })).at(-1), 60);
+  assert.deepEqual(videoDurationChoices(video({ durations: [5, 40, 90] })), [5, 40]);
+});

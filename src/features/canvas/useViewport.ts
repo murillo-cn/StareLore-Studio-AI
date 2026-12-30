@@ -6,8 +6,10 @@ export function useViewport(project:Project,ready:boolean,focusTarget?:{id:strin
  const fittedProject=useRef<string|null>(null);
  const knownNodes=useRef<{projectId:string;ids:Set<string>}|null>(null);
  const animationTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const still=useRef(false); // Inserido onde a pessoa clicou: a vista só anda se o nó ficar escondido.
  const [moving,setMoving]=useState(false);
  const [view,setView]=useState({x:0,y:0,scale:.7});
+ const viewRef=useRef(view);viewRef.current=view;
  const fit=useCallback(()=>{const box=areaRef.current?.getBoundingClientRect();if(!box)return;const nodes=project.nodes;const left=nodes.length?Math.min(...nodes.map(n=>n.x)):100;const top=nodes.length?Math.min(...nodes.map(n=>n.y)):100;const right=nodes.length?Math.max(...nodes.map(n=>n.x+n.width)):1000;const bottom=nodes.length?Math.max(...nodes.map(n=>n.y+nodeHeight(n))):700;const w=right-left+50,h=bottom-top+30;const scale=Math.max(.25,Math.min((box.width-145)/w,(box.height-90)/h,1.2));setView({x:85+(box.width-145-w*scale)/2-left*scale,y:45+(box.height-90-h*scale)/2-top*scale,scale});},[project.nodes]);
  useEffect(()=>{if(!ready||fittedProject.current===project.id)return;fit();fittedProject.current=project.id;},[ready,project.id,fit]); // Fit the loaded project once, preserving the viewport on later edits.
  const reveal=useCallback((target:CanvasNode|CanvasNode[])=>{
@@ -32,7 +34,11 @@ export function useViewport(project:Project,ready:boolean,focusTarget?:{id:strin
   if(!previous||previous.projectId!==project.id)return;
   const added=project.nodes.filter(node=>!previous.ids.has(node.id));
   const sources=new Set(added.flatMap(node=>node.generatedFrom?[node.generatedFrom]:[]));
-  if(added.length)reveal([...added,...project.nodes.filter(node=>sources.has(node.id)&&!added.includes(node))]);
+  if(!added.length)return;
+  const box=areaRef.current?.getBoundingClientRect(),inspector=document.querySelector('.node-inspector')?.getBoundingClientRect(),current=viewRef.current;
+  const kept=still.current&&!!box;still.current=false;
+  if(kept&&added.every(node=>{const x=node.x*current.scale+current.x,y=node.y*current.scale+current.y;return x>=0&&y>=0&&x+node.width*current.scale<=(inspector?inspector.left-box.left:box.width)&&y+Math.min(nodeHeight(node),260)*current.scale<=box.height;}))return;
+  reveal([...added,...project.nodes.filter(node=>sources.has(node.id)&&!added.includes(node))]);
  },[ready,project.id,project.nodes,reveal]);
  useEffect(()=>{
   if(!ready||!focusTarget)return;
@@ -44,5 +50,5 @@ export function useViewport(project:Project,ready:boolean,focusTarget?:{id:strin
  const zoom=(delta:number)=>{setMoving(false);setView(v=>{const rect=areaRef.current?.getBoundingClientRect();const scale=Math.min(2,Math.max(.2,v.scale+delta));const cx=(rect?.width??1200)/2,cy=(rect?.height??800)/2;return {scale,x:cx-(cx-v.x)*scale/v.scale,y:cy-(cy-v.y)*scale/v.scale};});};
  const pan=(e:React.PointerEvent)=>{setMoving(false);if(e.button!==0&&e.button!==1)return;const start={...view};const target=e.currentTarget;target.setPointerCapture(e.pointerId);const move=(ev:PointerEvent)=>setView({scale:start.scale,x:start.x+(ev.clientX-e.clientX),y:start.y+(ev.clientY-e.clientY)});const end=()=>{target.removeEventListener('pointermove',move as EventListener);target.removeEventListener('pointerup',end);};target.addEventListener('pointermove',move as EventListener);target.addEventListener('pointerup',end,{once:true});};
  useEffect(()=>{const el=areaRef.current;if(!el)return;const wheel=(e:WheelEvent)=>{setMoving(false);e.preventDefault();if(e.ctrlKey||e.metaKey){const box=el.getBoundingClientRect();setView(v=>{const scale=Math.min(2,Math.max(.2,v.scale*Math.exp(-e.deltaY*.006)));const x=e.clientX-box.left,y=e.clientY-box.top;return {scale,x:x-(x-v.x)*scale/v.scale,y:y-(y-v.y)*scale/v.scale};});}else{setView(v=>({...v,x:v.x-e.deltaX,y:v.y-e.deltaY}));}};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);},[]);
- return {areaRef,view,moving,setView,fit,zoom,pan};
+ return {areaRef,still,view,moving,setView,fit,zoom,pan};
 }

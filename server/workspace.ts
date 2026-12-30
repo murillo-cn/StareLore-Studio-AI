@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { createEmptyMotionScene } from '../shared/emptyMotion.js';
-import { CATEGORIES, DEFAULT_NAMING, NO_CLIENT, clientColor, type FileStatus } from '../shared/studio.js';
+import { CATEGORIES, DEFAULT_NAMING, NO_CLIENT, PERSONAL_PROJECT, clientColor, type FileStatus } from '../shared/studio.js';
 import { HttpError } from './errors.js';
 import { ProjectStore, identifier, projectSchema, type ProjectDocument } from './store.js';
 
@@ -151,6 +151,13 @@ export class WorkspaceStore extends ProjectStore {
     this.scan();
     return this.project(info.id);
   }
+  /** O id é fixo: em dois computadores com a mesma pasta do Drive continua sendo um projeto só. */
+  ensurePersonal() {
+    if (this.has(PERSONAL_PROJECT)) return;
+    // Já existe, mas o Drive ainda está baixando o conteúdo.
+    if (existsSync(join(this.clientsDirectory, NO_CLIENT, 'Projeto pessoal', CONFIG))) return;
+    this.createProject('Projeto pessoal', NO_CLIENT, PERSONAL_PROJECT);
+  }
   async createSpace(projectId: string, name: string) {
     const project = this.project(projectId), id = randomUUID(), directory = join(project.config, 'spaces', id);
     await mkdir(directory, { recursive: true });
@@ -183,6 +190,7 @@ export class WorkspaceStore extends ProjectStore {
     return this.project(project.id);
   }
   async trashProject(id: string) {
+    if (this.project(id).id === PERSONAL_PROJECT) throw new HttpError(409, 'O projeto pessoal fica sempre no app. Os arquivos dele podem ir para a Lixeira.', 'personal_project');
     const project = this.project(id), trash = join(this.directory, 'Lixeira', 'Projetos');
     await mkdir(trash, { recursive: true });
     const target = join(trash, `${project.client} - ${project.name} ${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}`);

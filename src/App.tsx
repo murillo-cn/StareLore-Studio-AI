@@ -78,7 +78,8 @@ export default function App() {
         })).then(entries => { if (active) { setDefaultModels(Object.fromEntries(entries.map(entry => [entry.kind, entry.model]))); setCatalogModels(entries.flatMap(entry => entry.models)); } }).catch(() => { if (active) { setDefaultModels({}); setCatalogModels([]); } });
         return () => { active = false; };
     }, [settingsOpen]);
-    const inputRef = useRef<HTMLInputElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null), uploadPoint = useRef<CanvasImportPoint>(undefined);
+    const pickFiles = (point?: CanvasImportPoint) => { uploadPoint.current = point; inputRef.current?.click(); };
     const importRef = useRef<HTMLInputElement>(null);
     const finishNavigation = useCallback((next: Mode) => { setMode(next); setInspected(null); history.pushState(null, '', `${next === 'canvas' ? '/space' : `/${next}`}${location.search}`); }, []);
     const leaveToStudio = useRef(async () => {});
@@ -131,7 +132,7 @@ export default function App() {
             await generate(node);
         } catch (error) { setToast(error instanceof Error ? error.message : t('Não foi possível carregar os modelos.')); }
     };
-    const add = (kind: NodeKind) => { const node = placeNode(createNode(kind), project.nodes, selected); update(p => ({ ...p, nodes: [...p.nodes, node] })); setSelected(node.id); if (kind === 'motion')
+    const add = (kind: NodeKind, point?: CanvasImportPoint) => { const draft = createNode(kind), node = point ? placeImportedNodes([draft], project.nodes, { x: point.x + draft.width / 2, y: point.y + nodeHeight(draft) / 2 }, null, nodeHeight)[0] : placeNode(draft, project.nodes, selected); update(p => ({ ...p, nodes: [...p.nodes, node] })); setSelected(node.id); if (kind === 'motion')
         navigate('motion');
     else
         setInspected(node.id); };
@@ -317,9 +318,9 @@ export default function App() {
         setSettingsTab('mcp');
         setSettingsOpen(true);
     } }}/></div></header>
- {mode === 'canvas' && <Canvas tourMenuOpen={tourMenu} tourFocus={tourFocus} tourAddOpen={tourOpen?tourTools:undefined} project={visibleProject} ready={true} selected={selected} onSelect={setSelected} onUpdate={update} onChange={patch} onAction={action} onModel={setModelNode} onEdit={setInspected} onAdd={add} onLibrary={() => navigate('library')} onUpload={() => inputRef.current?.click()} onImportMedia={(files, point) => upload(files, undefined, point)} onSettings={() => { setSettingsTab('providers'); setSettingsOpen(true); }} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/>}
+ {mode === 'canvas' && <Canvas tourMenuOpen={tourMenu} tourFocus={tourFocus} tourAddOpen={tourOpen?tourTools:undefined} project={visibleProject} ready={true} selected={selected} onSelect={setSelected} onUpdate={update} onChange={patch} onAction={action} onModel={setModelNode} onEdit={setInspected} onAdd={add} onLibrary={() => navigate('library')} onUpload={pickFiles} onImportMedia={(files, point) => upload(files, undefined, point)} onSettings={() => { setSettingsTab('providers'); setSettingsOpen(true); }} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/>}
  {mode === 'motion' && <Suspense fallback={<ProjectLoading label={t("Preparando o Motion Studio…")}/>}><MotionEditor scene={visibleProject.motion} onChange={motion => update(p => ({ ...p, motion }))} onExport={() => setExportOpen(true)}/></Suspense>}
- {mode === 'library' && <Library nodes={visibleProject.nodes} onPreview={setPreview} onUpload={() => inputRef.current?.click()}/>}
+ {mode === 'library' && <Library nodes={visibleProject.nodes} onPreview={setPreview} onUpload={() => pickFiles()}/>}
  {mode === 'canvas' && inspectNode && <Inspector node={inspectNode} references={visibleProject.edges.filter(e => e.target === inspectNode.id).map(e => visibleProject.nodes.find(n => n.id === e.source)).filter(Boolean) as CanvasNode[]} onClose={() => setInspected(null)} onChange={change => patch(inspectNode.id, change)} onModel={() => setModelNode(inspectNode.id)} onGenerate={() => action(inspectNode.id, 'run')} onCancel={() => action(inspectNode.id, 'cancel')}/>}
  {referenceTarget && <ReferencePicker key={referenceTarget.id} project={project} target={referenceTarget} onClose={() => setReferenceNode(null)} onToggle={sourceId => toggleReference(referenceTarget.id, sourceId)} onImport={files => upload(files, referenceTarget.id)}/>}
  <BackupDialog open={backupOpen} projectId={project.id} onClose={() => setBackupOpen(false)} beforeBackup={saveCurrentProject} onRestore={id => { location.href = `/space?project=${encodeURIComponent(id)}`; }}/>
@@ -327,7 +328,7 @@ export default function App() {
  {previewNode && <MediaPreview key={`${previewNode.id}:${previewNode.media ?? previewNode.artwork ?? ""}`} node={previewNode} onClose={() => setPreview(null)}/>}
  <Modal open={!!historyNode} onOpenChange={o => !o && setHistoryNode(null)} title={t("Histórico")}>{(project.nodes.find(n => n.id === historyNode)?.outputs ?? []).length ? <div className="library-grid">{project.nodes.find(n => n.id === historyNode)?.outputs?.map((url, i) => <a href={url} target="_blank" rel="noopener noreferrer" key={url}>{t("Resultado")} {i + 1}</a>)}</div> : <p className="muted" style={{ fontSize: 13 }}>{t("Nenhum resultado gerado.")}</p>}</Modal><Modal open={rename} onOpenChange={setRename} title={t("Nome do seu projeto")}><form className="form-stack" onSubmit={e => { e.preventDefault(); setRename(false); }}><input aria-label={t("Nome do projeto")} className="text-input" maxLength={120} value={project.name} onChange={e => update(p => ({ ...p, name: e.target.value }))}/><button className="button primary">{t("Salvar nome")}</button></form></Modal>
  <Modal open={help} onOpenChange={setHelp} title={t("Atalhos de teclado")}><div className="keyboard-list"><span>{t("Desfazer")}</span><kbd>⌘ Z</kbd><span>{t("Refazer")}</span><kbd>⌘ ⇧ Z</kbd><span>{t("Duplicar nó")}</span><kbd>⌘ D</kbd><span>{t("Excluir nó")}</span><kbd>Delete</kbd><span>{t("Ajustar zoom")}</span><kbd>⌘ + scroll</kbd><span>{t("Desselecionar")}</span><kbd>Esc</kbd></div></Modal>
- <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple hidden onChange={e => { void upload(e.target.files); e.target.value = ''; }}/><input ref={importRef} type="file" accept=".onun,.zip,.json,.onun.json" hidden onChange={e => { void importProject(e.target.files?.[0]); e.target.value = ''; }}/>
+ <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple hidden onChange={e => { void upload(e.target.files, undefined, uploadPoint.current); e.target.value = ''; }}/><input ref={importRef} type="file" accept=".onun,.zip,.json,.onun.json" hidden onChange={e => { void importProject(e.target.files?.[0]); e.target.value = ''; }}/>
  {saveError && <div className="save-error" role="alert">{t(saveError)}<button onClick={() => downloadFile(`${project.name}.onun.json`, JSON.stringify(project, null, 2))}>{t("Exportar rascunho")}</button></div>}
  {toast && <div className="toast" role="status">{toast}<IconButton icon="close" label={t("Fechar aviso")} onClick={() => setToast('')}/></div>}
  {tourOpen&&<GuidedTour onClose={closeTour} onPrepare={prepareTour} hasExamples={mode!=='motion'&&!!(tourExamples.nodes.length||tourExamples.edges.length)}/>}

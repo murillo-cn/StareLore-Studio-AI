@@ -6,7 +6,7 @@ import { parseFileUrl, type Cost } from '../shared/studio.js';
 import {HiggsfieldCatalog,buildHiggsfieldInput,selectHiggsfield} from './higgsfield.js';
 import {buildOpenRouterInput,describeOpenRouter,type OpenRouterParameters} from './openrouter.js';
 import {providerErrorMessage} from './providerErrors.js';
-import { ASSISTANT_IDS } from '../shared/modelCatalog.js';
+import { ASSISTANT_IDS, MAX_VIDEO_SECONDS } from '../shared/modelCatalog.js';
 import type { Assistants } from './assistants.js';
 import { buildMagnificInput, magnificCost, magnificCreation, magnificModels, magnificPath, magnificTablePrice, selectMagnific } from './magnific.js';
 import { openRouterImageCost, openRouterVideoCost } from './openrouterPricing.js';
@@ -21,7 +21,7 @@ export const generationSchema = z.object({
   prompt: z.string().trim().min(1).max(20000),
   aspectRatio: z.string().regex(/^(?:\d{1,2}:\d{1,2}|auto|adaptive)$/).default('16:9'),
   resolution: z.string().max(20).default('1K'),
-  duration: z.number().finite().min(1).max(30).optional(),
+  duration: z.number().finite().min(1).max(MAX_VIDEO_SECONDS).optional(),
   generateAudio: z.boolean().optional(),
   count: z.number().int().min(1).max(4).default(1),
   references: z.array(z.string().max(12_000_000).refine(value => /^https:\/\//.test(value) || /^data:image\/(png|jpeg|webp);base64,/.test(value) || /^\/api\/(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/[a-zA-Z0-9_-]+\.(png|jpe?g|webp)$/.test(value) || /\.(png|jpe?g|webp)$/i.test(value) && parseFileUrl(value) !== null)).max(8).default([]),

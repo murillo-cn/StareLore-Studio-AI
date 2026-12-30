@@ -18,19 +18,21 @@ export type CatalogModel = {
 };
 export type ModelGroup = { key: string; model: CatalogModel; routes: CatalogModel[] };
 
+/** Maior duração aceita num take; os modelos atuais vão até 60 s. */
+export const MAX_VIDEO_SECONDS = 60;
 export function videoDurationChoices(model: CatalogModel): number[] {
   if (model.kind !== 'video') return [];
   const caps = model.capabilities;
-  const values = (caps?.durations ?? []).map(Number).filter(value => Number.isFinite(value) && value >= 1 && value <= 30);
+  const values = (caps?.durations ?? []).map(Number).filter(value => Number.isFinite(value) && value >= 1 && value <= MAX_VIDEO_SECONDS);
   if (values.length) return [...new Set(values)].sort((a,b) => a-b);
   const range = caps?.durationRange;
   if (range && Number.isFinite(range.min) && Number.isFinite(range.max)) {
     const step = range.step && range.step > 0 ? range.step : 1;
-    const min = Math.max(1, range.min!), max = Math.min(30, range.max!);
+    const min = Math.max(1, range.min!), max = Math.min(MAX_VIDEO_SECONDS, range.max!);
     return Array.from({length: Math.min(120, Math.max(0, Math.floor((max-min)/step)+1))}, (_,i) => Number((min+i*step).toFixed(3)));
   }
   const fallback = caps?.defaults?.duration;
-  return fallback && fallback >= 1 && fallback <= 30 ? [fallback] : [];
+  return fallback && fallback >= 1 && fallback <= MAX_VIDEO_SECONDS ? [fallback] : [];
 }
 
 export function modelSettings(model: CatalogModel, current: { aspectRatio: string; resolution: string; count: number; duration?: number; generateAudio?: boolean }) {

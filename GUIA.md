@@ -39,6 +39,8 @@ Quem já usava a pasta `StareLore Studio` continua nela.
 
 **Ícones do topo:** Início, Projetos, Biblioteca, Criar e Buscar (`Ctrl+K`).
 
+**Projeto pessoal:** existe sempre. O que você cria pelo Início ou pela tela Criar cai nele; troque o projeto no canto superior esquerdo.
+
 **Abas:** cada ferramenta, Space ou Motion abre na própria aba, e as abas voltam quando você reabre. Para abrir um projeto em aba própria, use `Ctrl+clique` ou o botão do meio.
 
 | Atalho | O que faz |
@@ -63,7 +65,7 @@ Quem já usava a pasta `StareLore Studio` continua nela.
 | Imagem | Keyframes, personagens, cenários |
 | Vídeo | Texto ou imagem para vídeo, com movimento de câmera pronto |
 | Cinema | Gênero, câmera, lente, abertura, luz e movimento |
-| Space | Canvas de blocos conectados. Um projeto pode ter vários |
+| Space | Canvas de blocos conectados. Um projeto pode ter vários. Botão direito, duplo clique ou `N` adiciona um bloco onde está o ponteiro |
 | Motion | Texto e gráficos animados |
 
 - O botão **Gerar** mostra o preço antes. `Ctrl+Enter` também gera.
