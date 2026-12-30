@@ -3,7 +3,7 @@
 .project-loading-brand img{display:block;width:40px;height:40px;object-fit:contain}
 .project-loading-brand>span{padding-left:15px;border-left:1px solid #373737;font-size:14px;font-weight:500;line-height:22px;letter-spacing:.03em;color:#b5b5b5}
 .project-loading-track{width:min(220px,70vw);height:4px;overflow:hidden;border-radius:999px;background:#292929}
-.project-loading-track>span{display:block;width:45%;height:100%;border-radius:inherit;background:#FF1F5A;animation:project-loading-progress 1.5s ease-in-out infinite}
+.project-loading-track>span{display:block;width:45%;height:100%;border-radius:inherit;background:var(--accent);animation:project-loading-progress 1.5s ease-in-out infinite}
 .project-loading>p{margin:15px 0 0;font-size:12px;line-height:1.5;letter-spacing:.01em;color:#999}
 .app>.project-loading{min-height:0}
 @keyframes project-loading-progress{0%{transform:translateX(-110%)}100%{transform:translateX(330%)}}

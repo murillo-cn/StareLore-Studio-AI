@@ -1,6 +1,6 @@
-# StareLore Studio
+# Estúdio IA
 
-Produção de imagem e vídeo com IA no seu computador. Cada projeto é uma pasta; tudo que é gerado cai nela.
+Produção de imagem e vídeo com IA no seu computador. Cada projeto é uma pasta; tudo que é gerado cai nela. Também abre com a marca StareLore Studio, em Configurações › Aparência.
 
 ![Modo Cinema](docs/telas/cinema.png)
 

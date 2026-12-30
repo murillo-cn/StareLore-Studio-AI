@@ -19,7 +19,7 @@ async function requestRuntime(base: string, path: string, method = 'GET', body?:
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, { method, headers: { 'Content-Type': 'application/json', 'X-Onun-Client': 'studio' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(130_000), redirect: 'error' });
-  } catch { throw new Error('O StareLore Studio está fechado. Abra pelo arquivo Iniciar e tente de novo.'); }
+  } catch { throw new Error('O Estúdio está fechado. Abra pelo arquivo Iniciar e tente de novo.'); }
   const result = await response.json() as { error?: string };
   if (!response.ok) throw new Error(result.error ?? `Falha no runtime (HTTP ${response.status}).`);
   return result;

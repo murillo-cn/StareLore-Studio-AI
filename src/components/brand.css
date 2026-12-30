@@ -5,3 +5,6 @@
 @keyframes brand-look{0%,100%{transform:translateX(-68px)}50%{transform:translateX(68px)}}@keyframes brand-blink{0%,44%,56%,100%{transform:none}49%,51%{transform:scaleY(.05)}}
 @media(prefers-reduced-motion:reduce){.brand-eye *{animation:none!important}}
 .brand-title{font-weight:800;font-stretch:75%;text-transform:uppercase;letter-spacing:-.012em;line-height:.95}
+
+.brand-name{display:block;white-space:nowrap;color:#fff;font-weight:800;font-stretch:75%;text-transform:uppercase;letter-spacing:-.012em;line-height:1}
+.brand-spin{display:block;border-radius:50%;border:3px solid #ffffff24;border-top-color:var(--accent);animation:brand-spin .8s linear infinite}@keyframes brand-spin{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.brand-spin{animation-duration:3s}}

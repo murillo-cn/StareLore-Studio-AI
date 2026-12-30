@@ -19,9 +19,9 @@ export function npm(...args) { const result = process.platform === 'win32' ? spa
 export function pasta() {
   if (process.env.ESTUDIO_PASTA) return resolve(process.env.ESTUDIO_PASTA);
   try { const { path } = JSON.parse(readFileSync(join(resolve(raiz, process.env.ONUN_DATA_DIR || '.onun'), 'workspace.json'), 'utf8')); if (path) return resolve(path); } catch { /* Primeira abertura. */ }
-  // Quem já usava a pasta com o nome antigo continua nela.
-  const antiga = join(homedir(), 'Estudio IA');
-  return existsSync(antiga) ? antiga : join(homedir(), 'StareLore Studio');
+  // Quem já usava a pasta StareLore Studio continua nela.
+  const padrao = join(homedir(), 'Estudio IA'), starelore = join(homedir(), 'StareLore Studio');
+  return !existsSync(padrao) && existsSync(starelore) ? starelore : padrao;
 }
 /** Guarda o programa inteiro da versão atual em <pasta>/Versoes. Nunca substitui um backup. */
 export function guardarVersao(ref = 'HEAD') {

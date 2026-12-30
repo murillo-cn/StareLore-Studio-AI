@@ -7,7 +7,7 @@ export function ProjectLoading({ label }: { label?: string }) {
   const { t } = useI18n();
   const message = label ?? t('Abrindo projeto…');
   return <div className="project-loading" aria-busy="true">
-    <div className="project-loading-brand"><Logo width={150}/><span>Studio</span></div>
+    <div className="project-loading-brand"><Logo width={150}/></div>
     <div className="project-loading-track" role="progressbar" aria-label={message}><span/></div>
     <p role="status">{message}</p>
   </div>;

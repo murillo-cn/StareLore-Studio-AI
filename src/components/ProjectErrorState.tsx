@@ -1,3 +1,4 @@
+import { Logo } from './Brand';
 import {useEffect,useRef} from 'react';
 import {useI18n} from '../lib/i18n';
 import {Icon} from './Icon';
@@ -9,7 +10,7 @@ export function ProjectErrorState(){
  const projectsUrl='/';
  useEffect(()=>{heading.current?.focus();},[]);
  return <main className="project-recovery" aria-labelledby="project-recovery-title">
-  <header className="project-recovery-brand"><img src="/assets/estudio.svg" alt="" width={24} height={24}/><span>StareLore Studio</span></header>
+  <header className="project-recovery-brand"><Logo width={110}/></header>
   <div className="project-recovery-stage">
    <section className="project-recovery-panel" aria-describedby="project-recovery-description">
     <div className="project-recovery-copy">

@@ -1,4 +1,4 @@
-/** Abre o StareLore Studio. Usado por Iniciar.bat e Iniciar.command.
+/** Abre o Estúdio. Usado por Iniciar.bat e Iniciar.command.
  *  node scripts/estudio.mjs               atualiza (com backup), prepara e abre
  *  node scripts/estudio.mjs versoes       lista as versões
  *  node scripts/estudio.mjs voltar 1.0.0  volta e fica nessa versão
@@ -54,5 +54,5 @@ try {
   const servidor = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], { cwd: raiz, stdio: 'inherit' });
   servidor.on('exit', codigo => process.exit(codigo ?? 0)); for (const sinal of ['SIGINT', 'SIGTERM']) process.on(sinal, () => servidor.kill(sinal));
   for (let tentativa = 0; tentativa < 60 && !await vivo(); tentativa++) await new Promise(pronto => setTimeout(pronto, 250));
-  abrirNavegador(url); diga('StareLore Studio aberto. Deixe esta janela aberta enquanto usa; feche para encerrar.');
+  abrirNavegador(url); diga('Estúdio aberto. Deixe esta janela aberta enquanto usa; feche para encerrar.');
 } catch (erro) { console.error(`\n${erro.message}`); process.exit(1); }

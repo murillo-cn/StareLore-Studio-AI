@@ -7,13 +7,15 @@ import { loadModelCatalog, type ProviderSettings } from '../../lib/modelCatalog'
 import { Eye, Logo } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
 import { IconButton, Menu } from '../../components/ui';
-import { Settings } from '../settings/Settings';
+import { Settings, type SettingsTab } from '../settings/Settings';
+import { useTheme } from '../../lib/theme';
 import { newNode } from '../canvas/seed';
 import { placeNode } from '../canvas/layout';
 import { draftFrom, loadDraft, localReference, storeDraft, type ComposerMode, type Draft } from './Composer';
 import { Dialogs } from './Dialogs';
 import { Page } from './Pages';
 import { Search } from './Search';
+import { FolderSettings, GeneralSettings } from './SettingsPanels';
 import { Studio as Context, loadPreferences, storePreferences, type DialogState, type FileActions, type Preferences, type StudioContext } from './context';
 import { routeFor } from './options';
 import { fileAction, message, studio, uploadFile } from './studioApi';
@@ -27,7 +29,7 @@ function beep() { try { const audio = new AudioContext(), tone = audio.createOsc
 
 export function Studio() {
   const [state, setState] = useState<TabState>(loadTabs), [seen, setSeen] = useState<Set<string>>(() => new Set([state.active])), [data, setData] = useState<StudioOverview | null>(null), [error, setError] = useState(''), [revision, setRevision] = useState(0), [draftRevision, setDraftRevision] = useState(0), [focus, focusOn] = useState('');
-  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null), [dialog, setDialog] = useState<DialogState | null>(null), [searching, setSearching] = useState(false), [settings, setSettings] = useState(false), [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null), [dialog, setDialog] = useState<DialogState | null>(null), [searching, setSearching] = useState(false), [settings, setSettings] = useState<SettingsTab | null>(null), { name: product } = useTheme(), [preferences, setPreferences] = useState<Preferences>(loadPreferences);
   const [models, setModels] = useState<CatalogModel[]>([]), [configured, setConfigured] = useState({ higgsfield: false, openrouter: false }), [watched, setWatched] = useState<string[]>([]), [running, setRunning] = useState(0), [notices, setNotices] = useState<Notice[]>([]), [unread, setUnread] = useState(false), [lastProject, setLastProject] = useState(() => localStorage.getItem(LAST) ?? '');
   const now = useRef(state); now.current = state;
   const active = state.tabs.find(tab => tab.id === state.active)!;
@@ -153,9 +155,9 @@ export function Studio() {
   };
   useEffect(() => { const press = (event: KeyboardEvent) => keys.current(event); window.addEventListener('keydown', press); return () => window.removeEventListener('keydown', press); }, []);
 
-  const value = useMemo<StudioContext | null>(() => data && { data, models, configured, preferences, prefer, revision, reload, draftRevision, open, go, dialog: setDialog, settings: () => setSettings(true), notify, attempt, focus, focusOn, watch, compose, upload, actions }, [data, models, configured, preferences, prefer, revision, reload, draftRevision, open, go, notify, attempt, focus, watch, compose, upload, actions]);
+  const value = useMemo<StudioContext | null>(() => data && { data, models, configured, preferences, prefer, revision, reload, draftRevision, open, go, dialog: setDialog, settings: () => setSettings('providers'), notify, attempt, focus, focusOn, watch, compose, upload, actions }, [data, models, configured, preferences, prefer, revision, reload, draftRevision, open, go, notify, attempt, focus, watch, compose, upload, actions]);
   const label = data ? describe(active.place, data, true).title : '';
-  useEffect(() => { document.title = label && active.place.view !== 'inicio' ? `${label} · StareLore Studio` : 'StareLore Studio'; }, [label, active.place.view]);
+  useEffect(() => { document.title = label && active.place.view !== 'inicio' ? `${label} · ${product}` : product; }, [label, active.place.view, product]);
 
   if (error && !data) return <main className="st-offline"><h1>O Estúdio não está respondendo</h1><p>{error}</p><p>Abra pelo arquivo Iniciar e tente de novo.</p><button className="button primary" onClick={() => void loadOverview()}>Tentar de novo</button></main>;
   if (!data || !value) return <main className="st-offline"><Eye size={64}/></main>;
@@ -168,11 +170,11 @@ export function Studio() {
       <div className="st-strip-tabs" role="tablist" aria-label="Abas abertas">{opened.map(tab => { const info = describe(tab.place, data, preferences.projectInTabs), on = tab.id === state.active; return <div key={tab.id} className={`st-tab ${on ? 'on' : ''}`}><button role="tab" aria-selected={on} title={describe(tab.place, data, true).title} ref={element => { if (on) element?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }} onClick={() => change({ ...now.current, active: tab.id })} onAuxClick={event => { if (event.button === 1) { event.preventDefault(); close(tab.id); } }}>{info.icon === 'folder' && info.color ? <i className="st-square" style={{ background: info.color }}/> : <span style={{ color: info.color }}><Icon name={info.icon} size={15}/></span>}<span>{info.title}</span></button><button className="st-tab-close" aria-label={`Fechar ${info.title}`} onClick={() => close(tab.id)}><Icon name="close" size={12}/></button></div>; })}<IconButton icon="plus" label="Nova aba (Alt T)" onClick={blank}/></div>
       <div className="st-bar-end">{running > 0 && <span className="st-running" role="status"><Eye size={24}/>{running}</span>}
         <span className={unread ? 'st-unread' : ''} onClick={() => setUnread(false)}><Menu label="Avisos" className="icon-button" align="end" trigger={<Icon name="bell"/>} items={notices.length ? notices.map(item => ({ label: `${item.failed ? 'Não gerou' : 'Pronto'}: ${item.title}`, value: item.id, icon: item.failed ? 'status-rejected' as const : 'status-approved' as const })) : [{ label: 'Nenhum aviso ainda', value: '', disabled: true }]} onSelect={id => { const item = notices.find(notice => notice.id === id); if (item) open({ view: 'projeto', projectId: item.projectId, section: 'historico' }); }}/></span>
-        <Menu label="Menu" className={`icon-button ${!configured.higgsfield && !configured.openrouter ? 'st-unread' : ''}`} align="end" trigger={<Icon name="settings"/>} items={[{ label: 'Chaves e Claude', value: 'keys', icon: 'settings' }, { label: 'Preferências e atalhos', value: 'preferences', icon: 'sliders' }, { label: 'Gastos', value: 'costs', icon: 'wallet' }, { label: 'Pasta de trabalho', value: 'workspace', icon: 'folder' }, { label: `Versão ${data.version}`, value: 'version', disabled: true, separator: true }]} onSelect={item => item === 'keys' ? setSettings(true) : item === 'costs' ? open({ view: 'gastos' }) : setDialog({ type: item as 'preferences' | 'workspace' })}/></div></header>
+        <Menu label="Menu" className={`icon-button ${!configured.higgsfield && !configured.openrouter ? 'st-unread' : ''}`} align="end" trigger={<Icon name="settings"/>} items={[{ label: 'Aparência', value: 'appearance', icon: 'sliders' }, { label: 'Chaves de IA', value: 'providers', icon: 'link' }, { label: 'Claude', value: 'mcp', icon: 'mcp' }, { label: 'Avisos, abas e atalhos', value: 'general', icon: 'bell' }, { label: 'Pasta de trabalho', value: 'folder', icon: 'folder' }, { label: 'Gastos', value: 'costs', icon: 'wallet', separator: true }, { label: `Versão ${data.version}`, value: 'version', disabled: true, separator: true }]} onSelect={item => item === 'costs' ? open({ view: 'gastos' }) : setSettings(item as SettingsTab)}/></div></header>
     <div className="st-pages">{state.tabs.filter(tab => seen.has(tab.id)).map(tab => <div key={tab.id} className={`st-page ${tab.id === state.active ? 'on' : ''}`} inert={tab.id !== state.active}>{body(tab)}</div>)}</div>
     {dialog && <Dialogs dialog={dialog} lastProject={lastProject} onClose={() => setDialog(null)}/>}
     {searching && <Search project={data.projects.find(item => item.id === lastProject)?.id ?? data.projects[0]?.id ?? ''} onClose={() => setSearching(false)}/>}
-    <Settings open={settings} onClose={() => setSettings(false)} initialTab="providers" initialProvider="higgsfield"/>
+    <Settings open={settings !== null} onClose={() => setSettings(null)} initialTab={settings ?? 'providers'} initialProvider="higgsfield" general={<GeneralSettings/>} folder={<FolderSettings/>}/>
     {toast && <div className="toast" role="status">{toast.text}{toast.undo && <button className="button" onClick={() => { toast.undo?.(); setToast(null); }}>Desfazer</button>}<IconButton icon="close" label="Fechar aviso" onClick={() => setToast(null)}/></div>}
   </div></Context.Provider>;
 }

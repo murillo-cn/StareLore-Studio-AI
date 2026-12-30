@@ -76,7 +76,7 @@ function Header({ title, before, children }: { title: ReactNode; before?: ReactN
 
 const TOOLS: { id: string; label: string; hint: string; icon: IconName; color: string }[] = [
   { id: 'imagem', label: 'Imagem', hint: 'Keyframes, personagens e cenários', icon: 'image', color: '#60A5FA' }, { id: 'video', label: 'Vídeo', hint: 'De texto ou imagem, com movimento de câmera', icon: 'video', color: '#4ADE80' },
-  { id: 'cinema', label: 'Cinema', hint: 'Gênero, câmera, lente, luz e movimento', icon: 'clapper', color: '#FF1F5A' }, { id: 'space', label: 'Space', hint: 'Canvas de blocos conectados', icon: 'space', color: '#A78BFA' },
+  { id: 'cinema', label: 'Cinema', hint: 'Gênero, câmera, lente, luz e movimento', icon: 'clapper', color: 'var(--accent-text)' }, { id: 'space', label: 'Space', hint: 'Canvas de blocos conectados', icon: 'space', color: '#A78BFA' },
   { id: 'motion', label: 'Motion', hint: 'Texto e gráficos animados', icon: 'motion', color: '#FACC15' }, { id: 'biblioteca', label: 'Biblioteca', hint: 'Personagens, estilos, produtos e locais', icon: 'book', color: '#17C3B2' },
 ];
 function useTool(project: string) {
@@ -98,7 +98,7 @@ export function Home({ active, lastProject, onSearch }: PageProps) {
   const recent = useMemo(() => [...data.projects].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 7), [data]), spaces = spacesOf(data.projects).slice(0, 8), latest = useMemo(() => files.slice(0, 24), [files]);
   return <div className="st-scroll st-home"><h1 className="brand-title">{hour < 5 ? 'Boa madrugada' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'}, bora criar</h1>
     <button className="st-ask" onClick={onSearch}><Icon name="search" size={17}/><span>Buscar projeto, arquivo ou prompt</span><kbd>Ctrl K</kbd></button>
-    <div className="st-tiles">{TOOLS.map(item => <button key={item.id} onClick={() => tool(item.id)}><i style={{ color: item.color, background: `${item.color}22` }}><Icon name={item.icon} size={21}/></i>{item.label}</button>)}</div>
+    <div className="st-tiles">{TOOLS.map(item => <button key={item.id} onClick={() => tool(item.id)}><i style={{ color: item.color, background: `color-mix(in srgb, ${item.color} 14%, transparent)` }}><Icon name={item.icon} size={21}/></i>{item.label}</button>)}</div>
     {data.projects.length ? <><div className="st-home-row"><section className="st-panel"><h2><button onClick={() => open({ view: 'projetos' })}>Projetos<Icon name="chevron-right" size={13}/></button><IconButton icon="plus" label="Novo projeto" onClick={() => dialog({ type: 'project' })}/></h2>{recent.map(item => <button key={item.id} className="st-row" onClick={event => open({ view: 'projeto', projectId: item.id }, newTab(event))}><i className="st-square" style={{ background: item.color }}/><span>{item.name}</span>{item.pinned && <Icon name="pin" size={12}/>}</button>)}</section>
       <section className="st-panel"><h2><button onClick={() => open({ view: 'spaces' })}>Spaces<Icon name="chevron-right" size={13}/></button><IconButton icon="plus" label="Novo Space" onClick={() => dialog({ type: 'space', projectId: lastProject })}/></h2><div className="st-strip">{spaces.map(space => <SpaceCard key={space.id} space={space} showProject/>)}</div></section></div>
       {latest.length > 0 && <Section title="Arquivos recentes" onAll={() => open({ view: 'arquivos' })}><Files files={latest} all={files} active={active} by="none" showProject empty=""/></Section>}</>
@@ -108,7 +108,7 @@ export function Home({ active, lastProject, onSearch }: PageProps) {
 export function Tools({ lastProject }: PageProps) {
   const tool = useTool(lastProject), { data } = useStudio(), project = data.projects.find(item => item.id === lastProject) ?? data.projects[0], [query, setQuery] = useState(''), shown = TOOLS.filter(item => plain(`${item.label} ${item.hint}`).includes(plain(query)));
   return <div className="st-scroll st-tools"><Header title="Criar"><label className="st-search"><Icon name="search" size={14}/><input aria-label="Buscar ferramenta" placeholder="Buscar ferramenta" value={query} onChange={event => setQuery(event.target.value)}/></label></Header>{project && <p className="muted st-note">Abre em <strong>{project.name}</strong>. Dá para trocar o projeto na própria tela.</p>}
-    <div className="st-tool-list">{shown.map(item => <button key={item.id} onClick={() => tool(item.id)}><i style={{ color: item.color, background: `${item.color}22` }}><Icon name={item.icon} size={20}/></i><span><strong>{item.label}</strong>{item.hint}</span></button>)}</div></div>;
+    <div className="st-tool-list">{shown.map(item => <button key={item.id} onClick={() => tool(item.id)}><i style={{ color: item.color, background: `color-mix(in srgb, ${item.color} 14%, transparent)` }}><Icon name={item.icon} size={20}/></i><span><strong>{item.label}</strong>{item.hint}</span></button>)}</div></div>;
 }
 function ProjectsPage() {
   const { dialog } = useStudio(), [query, setQuery] = useState(''), projects = useSorted(query);

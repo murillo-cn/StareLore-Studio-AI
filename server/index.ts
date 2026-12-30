@@ -11,11 +11,11 @@ const dataDirectory = resolve(process.env.ONUN_DATA_DIR || '.onun');
 function workspaceDirectory() {
   if (process.env.ESTUDIO_PASTA) return resolve(process.env.ESTUDIO_PASTA);
   try { const saved = JSON.parse(readFileSync(join(dataDirectory, 'workspace.json'), 'utf8')) as { path?: unknown }; if (typeof saved.path === 'string' && saved.path) return resolve(saved.path); } catch { /* Primeira abertura. */ }
-  // Quem já usava a pasta com o nome antigo continua nela.
-  const antiga = join(homedir(), 'Estudio IA');
-  return existsSync(antiga) ? antiga : join(homedir(), 'StareLore Studio');
+  // Quem já usava a pasta StareLore Studio continua nela.
+  const padrao = join(homedir(), 'Estudio IA'), starelore = join(homedir(), 'StareLore Studio');
+  return !existsSync(padrao) && existsSync(starelore) ? starelore : padrao;
 }
 const app = createApp({ dataDirectory, workspaceDirectory: workspaceDirectory(), staticDirectory: process.env.ONUN_STATIC_DIR ? resolve(process.env.ONUN_STATIC_DIR) : resolve('dist') });
-app.server.listen(port, '127.0.0.1', () => process.stdout.write(`StareLore Studio em http://127.0.0.1:${port}\nPasta: ${app.projects.directory}\n`));
+app.server.listen(port, '127.0.0.1', () => process.stdout.write(`Estúdio em http://127.0.0.1:${port}\nPasta: ${app.projects.directory}\n`));
 app.server.on('error', error => { process.stderr.write(`Não foi possível iniciar: ${error.message}\n`); process.exitCode = 1; });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { app.server.close(); setTimeout(() => process.exit(0), 2000).unref(); });

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { useTheme } from '../lib/theme';
 import './brand.css';
 
 // Marca Starelore: traçados oficiais do site.
@@ -12,12 +13,18 @@ function EyeShape() {
   const clip = useId();
   return <><path className="brand-body" d={BODY}/><g className="brand-lid"><path className="brand-opening" d={OPENING}/><clipPath id={clip}><path d={OPENING}/></clipPath><g clipPath={`url(#${clip})`}><path className="brand-pupil" d={PUPIL}/></g></g></>;
 }
-/** O olho procurando e piscando: usado enquanto algo é gerado ou carregado. */
+/** Espera: o olho procurando e piscando na Starelore, um anel no Estúdio IA. */
 export function Eye({ size = 44, className = '' }: { size?: number; className?: string }) {
+  if (useTheme().brand === 'estudio') return <span className={`brand-spin ${className}`} style={{ width: size * .7, height: size * .7 }} aria-hidden="true"/>;
   return <svg className={`brand-eye ${className}`} viewBox="0 0 400 246" width={size} aria-hidden="true"><EyeShape/></svg>;
 }
-/** Logo; a pupila acompanha o ponteiro, como no site. */
+/** Marca em uso: só o nome no Estúdio IA, o logo na Starelore. */
 export function Logo({ width = 132 }: { width?: number }) {
+  const { brand, name } = useTheme();
+  return brand === 'estudio' ? <span className="brand-name" style={{ fontSize: width / 4.6 }}>{name}</span> : <StareLogo width={width}/>;
+}
+/** A pupila acompanha o ponteiro, como no site. */
+function StareLogo({ width }: { width: number }) {
   const svg = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce), (hover: none)').matches) return;

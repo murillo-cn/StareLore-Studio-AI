@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.3.0 (2026-12-30)
+
+- Duas marcas no mesmo programa: Estúdio IA (padrão, só o nome) e StareLore Studio, com cor de destaque ajustável em cada uma, e Configurações reunidas numa tela só
+
 ## 1.2.0 (2026-12-30)
 
 - Organização nova: abas para trabalhar em vários projetos, tela de projetos com pastas e cores, Biblioteca, tags, filtros, seleção múltipla, busca (Ctrl+K) e Lixeira com restaurar

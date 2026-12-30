@@ -46,7 +46,7 @@ try {
   await create('Imagem'); await front.getByLabel('Prompt').fill('Detetive parado na chuva'); await page.getByText('4 créditos').waitFor();
   await front.getByRole('button', { name: 'Nome da cena' }).click(); await page.getByLabel('Cena', { exact: true }).fill('S01 Detetive'); await page.getByRole('button', { name: 'Pronto' }).click();
   await front.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '2 takes' }).click(); await page.getByText('8 créditos').waitFor();
-  await front.locator('.st-generate').click(); await front.locator('.st-working .brand-eye').first().waitFor(); await shot('02-gerando'); await cards(2); await shot('02-imagem');
+  await front.locator('.st-generate').click(); await front.locator('.st-working .brand-spin').first().waitFor(); await shot('02-gerando'); await cards(2); await shot('02-imagem');
   assert.equal((await readdir(join(workspace, 'Clientes/Pessoal/Curta Noir/Imagens'))).length, 2);
   // Animar leva a imagem para o Vídeo e troca a rota do modelo
   await front.locator('.st-card-media').first().click(); await page.getByText('Copiar', { exact: true }).waitFor(); await shot('03-detalhe');
@@ -92,6 +92,16 @@ try {
   await page.keyboard.press('Alt+w'); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 4); await page.keyboard.press('Alt+Shift+T'); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 5); await pin('Projetos');
   for (const [name, file] of [['Todos os Spaces', '16-spaces'], ['Lixeira', '17-lixeira']]) { await front.locator('.st-side').getByRole('button', { name }).click(); await front.getByRole('heading', { name }).waitFor(); await page.waitForTimeout(300); await shot(file); }
   await pin('Criar'); await front.getByText('Canvas de blocos conectados').waitFor(); await shot('18-criar');
+  // Configurações: marca e cor valem na hora, também dentro do Space, e ficam salvas
+  const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase());
+  const settings = async (name: string) => { await page.locator('.st-bar').getByRole('button', { name: 'Menu', exact: true }).click(); await page.getByRole('menuitem', { name, exact: true }).click(); await page.getByRole('heading', { name: 'Configurações' }).waitFor(); };
+  assert.equal(await accent(), '#D1FE17'); await settings('Aparência'); await shot('22-aparencia');
+  for (const [name, file] of [['Chaves de IA', '23-chaves'], ['Claude', '24-claude'], ['Avisos e abas', '25-avisos'], ['Pasta', '26-pasta']]) { await page.locator('.settings-tabs').getByRole('button', { name, exact: true }).click(); await page.waitForTimeout(150); await shot(file); }
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Aparência' }).click(); await page.getByRole('button', { name: 'Cor #7C5CFF' }).click(); assert.equal(await accent(), '#7C5CFF');
+  await page.getByRole('button', { name: /StareLore Studio/ }).click(); assert.equal(await accent(), '#FF1F5A', 'cada marca guarda a sua cor'); await page.keyboard.press('Escape');
+  await page.locator('.brand-logo').first().waitFor(); await page.locator('.st-tab').getByText('Space principal').click(); await front.frameLocator('iframe').locator('.app-header').waitFor(); await page.waitForTimeout(500); await shot('27-starelore-space');
+  assert.equal(await front.frameLocator('iframe').locator('html').getAttribute('data-brand'), 'starelore');
+  await settings('Aparência'); await page.getByRole('button', { name: /Estúdio IA/ }).click(); assert.equal(await accent(), '#7C5CFF'); await page.keyboard.press('Escape'); await pin('Projetos'); await page.waitForTimeout(200); await shot('28-roxo'); await settings('Aparência'); await page.getByRole('button', { name: 'Voltar à cor original' }).click(); await page.keyboard.press('Escape');
   // Endereço da versão 1.1 continua valendo
   await page.goto(`${base}/?aba=custos`); await front.getByText('16 créditos').first().waitFor(); await shot('19-gastos');
   await page.setViewportSize({ width: 390, height: 844 }); await pin('Projetos'); await front.getByRole('button', { name: 'Abrir Curta Noir' }).click(); await front.getByRole('heading', { name: 'Curta Noir' }).waitFor(); await page.waitForTimeout(400); await shot('20-celular');
