@@ -1,0 +1,22 @@
+# Estúdio IA
+
+App local (Vite + React + Node). Fale com o usuário em português, direto e curto.
+
+## Regras
+
+- **Toda função nova = versão nova.** Desenvolva, confira a tela, e feche com `npm run versao -- X.Y.Z "o que mudou"` (testa, guarda backup da anterior, atualiza CHANGELOG, commit e tag). Função nova sobe o número do meio; correção sobe o último.
+- Só envie ao GitHub quando o usuário pedir: `git push origin main --tags`.
+- **Gerar custa dinheiro.** Estime antes e espere o ok. Testes usam o provedor falso de `scripts/studio-smoke.ts`.
+- Projetos antigos precisam continuar abrindo. Mudou o formato em `.estudio/`? Leia também o anterior.
+- Nada é apagado: arquivos vão para `Lixeira`.
+- Chaves ficam só em `.onun/`. Nunca no repositório, na pasta de trabalho, em log ou no chat.
+- Código de terceiros: confira licença e segurança antes, e registre em `THIRD_PARTY_NOTICES.md`. Instale com `--ignore-scripts`.
+
+## Conferir
+
+`npm run lint`, `npm test`, `npm run build`, `npm run test:estudio -- fotos` (telas em `artifacts/`).
+
+## Mapa
+
+- `shared/studio.ts`: tipos e nomes de arquivo. `server/workspace.ts`: pastas. `server/library.ts`: arquivos, versões, gastos. `server/studio.ts`: rotas. `server/mcp.ts`: ferramentas `studio_*`.
+- `src/features/studio/`: interface. Visual: fundo `#0b0c0e`, destaque `#d1fe17`, uma única ação em destaque por área.

@@ -1,0 +1,13 @@
+# Versões
+
+Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
+
+## 1.0.0 (2026-12-30)
+
+- Clientes e projetos como pastas reais, com Imagens, Videos, Audios e Referencias.
+- Modos Imagem, Vídeo e Cinema, com gênero, câmera, lente, luz e movimento.
+- Galeria com status, favoritos, busca, recriar, animar e reaproveitar referências entre projetos.
+- Vários Spaces por projeto e editor Motion.
+- Gastos por cliente, projeto, cena, modelo e take, com CSV.
+- Ferramentas para o Claude operar o programa.
+- Iniciador com atualização, backup de versão e volta para versão anterior.

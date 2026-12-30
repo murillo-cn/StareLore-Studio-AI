@@ -1,1 +1,20 @@
-# StareLore-Studio-AI
+# Estúdio IA
+
+Produção de imagem e vídeo com IA no seu computador. Cada projeto é uma pasta; tudo que é gerado cai nela.
+
+![Modo Cinema](docs/telas/cinema.png)
+
+**Abrir:** `Iniciar.bat` no Windows, `Iniciar.command` no Mac. Passo a passo no [GUIA.md](GUIA.md).
+
+![Galeria do projeto](docs/telas/galeria.png)
+
+| Onde | O quê |
+| --- | --- |
+| `src/features/studio/` | Interface do Estúdio |
+| `src/features/canvas/`, `motion/` | Space e Motion |
+| `server/workspace.ts`, `library.ts` | Pastas, arquivos, prompts e gastos |
+| `server/jobs.ts`, `providers.ts` | Geração (Higgsfield e OpenRouter) |
+| `server/mcp.ts` | Ferramentas do Claude |
+| `scripts/estudio.mjs` | Iniciar, atualizar, voltar versão |
+
+Construído sobre [OnunSpace](https://github.com/onunbeai/OnunSpace) e partes do [OpenStudio](https://github.com/code-with-antonio/open-studio), ambos MIT. Créditos em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
