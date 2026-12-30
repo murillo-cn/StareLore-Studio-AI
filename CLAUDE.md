@@ -2,6 +2,8 @@
 
 App local (Vite + React + Node). Fale com o usuário em português, direto e curto.
 
+O projeto segue **localmente, no PC do usuário**. Estado atual, pendências e como lançar versão e Release: [docs/CONTINUIDADE.md](docs/CONTINUIDADE.md). Mantenha esse arquivo em dia.
+
 ## Regras
 
 - **Toda função nova = versão nova.** Desenvolva, confira a tela, e feche com `npm run versao -- X.Y.Z "o que mudou"` (testa, guarda backup da anterior, atualiza CHANGELOG e faz o commit `vX.Y.Z: …`, que é como o iniciador acha as versões). Função nova sobe o número do meio; correção sobe o último.
