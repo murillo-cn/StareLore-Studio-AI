@@ -19,4 +19,4 @@ App local (Vite + React + Node). Fale com o usuário em português, direto e cur
 ## Mapa
 
 - `shared/studio.ts`: tipos e nomes de arquivo. `server/workspace.ts`: pastas. `server/library.ts`: arquivos, versões, gastos. `server/studio.ts`: rotas. `server/mcp.ts`: ferramentas `studio_*`.
-- `src/features/studio/`: interface. Visual: fundo `#0b0c0e`, destaque `#d1fe17`, uma única ação em destaque por área.
+- `src/features/studio/`: interface. Visual: fundo `#0A0A0B`, destaque `#FF1F5A`, uma única ação em destaque por área, cor chapada com texto preto e raio de 10px. Títulos em Archivo condensada, caixa alta (`.brand-title`). Logo e olho em `src/components/Brand.tsx`; o olho piscando é o indicador de espera. Referência: starelore.vercel.app.

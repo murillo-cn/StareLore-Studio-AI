@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Tooltip } from '../../components/ui'
 import { useI18n } from '../../lib/i18n'
 
-const palette = ['#d1fe17', '#ffffff', '#d3d3d3', '#747474', '#303030', '#111111', '#8a97ff', '#85c7ff', '#66d8bb', '#d9e975', '#ffbd7a', '#ff8282']
+const palette = ['#FF1F5A', '#ffffff', '#d3d3d3', '#747474', '#303030', '#111111', '#8a97ff', '#85c7ff', '#66d8bb', '#d9e975', '#ffbd7a', '#ff8282']
 const toHex = (rgb: number[]) => '#' + rgb.map(channel => Math.round(channel).toString(16).padStart(2, '0')).join('')
 
 export function MotionColorPicker({ label, value, onChange, fallback = '#ffffff', originalSwatch }: { label: string; value: string; onChange: (value: string) => void; fallback?: string; originalSwatch?: string }) {

@@ -15,7 +15,7 @@
 .motion-style-inspector .motion-value>span{font-size:11px;padding-left:8px;max-width:67px;white-space:normal;line-height:1.15}
 .motion-style-inspector .motion-value input{font-size:12px;padding:0 7px;min-width:32px}
 .motion-style-inspector .motion-value>.motion-field-unit{padding:0 7px 0 0;color:#a5a5a5;font-size:10px}
-.motion-style-inspector .motion-value:focus-within,.motion-family-field:focus-within,.motion-style-color-control:focus-within{border-color:#b977b4;background:#282328;box-shadow:0 0 0 1px #d1fe171a}
+.motion-style-inspector .motion-value:focus-within,.motion-family-field:focus-within,.motion-style-color-control:focus-within{border-color:#b977b4;background:#282328;box-shadow:0 0 0 1px #FF1F5A1a}
 .motion-style-inspector textarea{font-size:12px;min-height:74px;line-height:1.5;padding:10px;border-radius:8px;background:#222}
 .motion-style-inspector textarea:focus-visible,.motion-style-inspector input:focus-visible{outline:0!important}
 .motion-typography-controls{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -39,7 +39,7 @@
 .motion-hex-input{width:100%;min-width:0;background:none;border:0;padding:2px 0;color:#ddd;font:11px 'Fragment Mono',monospace!important}
 .motion-hex-input::placeholder{font:11px Inter,Arial,sans-serif;color:#aaa;opacity:1}
 .motion-style-color-control>button{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:50%;color:#aaa}
-.motion-style-color-control>button[aria-pressed=true]{color:#ffbdf8;background:#3a2b39}
+.motion-style-color-control>button[aria-pressed=true]{color:#FF9DB6;background:#3a2b39}
 .motion-style-inspector .motion-keyframe-add{font-size:11px!important;padding:10px!important;border-radius:8px}
 .motion-style-inspector .motion-ease{font-size:11px!important;padding:10px!important;border-radius:8px}
 .motion-style-inspector .motion-keyframe-heading strong{font-size:12px}
@@ -67,7 +67,7 @@
 .motion-inspector-action.is-primary{background:#eaeaea!important;color:#161616!important;border-color:#eaeaea!important}
 .motion-inspector-action:disabled{opacity:.4}
 .motion-style-error{color:#ffaba5;font-size:11px;line-height:1.5;margin-top:8px;overflow-wrap:anywhere}
-.motion-style-inspector button:focus-visible{outline:1px solid #ffb1f7!important;outline-offset:2px}
+.motion-style-inspector button:focus-visible{outline:1px solid #FF9DB6!important;outline-offset:2px}
 .motion-style-inspector .motion-inspector-close{flex:none;width:27px;height:27px;border-radius:50%}
 @media(min-width:1800px){.motion-editor.motion-editor{--motion-right:296px}}
 @media(max-width:1200px){.motion-editor.motion-editor{--motion-right:244px}.motion-style-inspector section{padding:14px 12px}.motion-style-inspector .motion-value>span{font-size:10px;max-width:62px}.motion-style-inspector .motion-value input{font-size:11px;padding:0 5px}.motion-style-inspector .motion-field-grid{gap:6px}.motion-style-select{font-size:11px!important}}
@@ -87,7 +87,7 @@
 .motion-color-hex{display:flex;align-items:center;gap:14px;min-height:34px;background:#171717;border:1px solid #444;border-radius:7px;padding:0 9px;margin-bottom:12px}
 .motion-color-hex>span{font-size:10px;color:#aaa}
 .motion-color-hex input{min-width:0;width:100%;padding:7px 0;border:0;background:none;color:#eee;font:12px 'Fragment Mono',monospace;outline:0!important}
-.motion-color-hex:focus-within{border-color:#d1fe17}
+.motion-color-hex:focus-within{border-color:#FF1F5A}
 .motion-color-channels{display:flex;flex-direction:column;gap:9px}
 .motion-color-channels label{display:flex;align-items:center;gap:10px;color:#aaa;font-size:11px}
 .motion-color-channels label>span{width:10px}
@@ -95,5 +95,5 @@
 .motion-color-channels input{appearance:none;width:100%;min-width:0;height:5px;border-radius:999px;background:#4c4c4c;margin:5px 0;outline:none}
 .motion-color-channels input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border:2px solid #eee;border-radius:50%;background:#252525}
 .motion-color-channels input::-moz-range-thumb{width:10px;height:10px;border:2px solid #eee;border-radius:50%;background:#252525}
-.motion-color-channels input:focus-visible{outline:1px solid #d1fe17;outline-offset:4px}
-.motion-color-popover button:focus-visible{outline:2px solid #d1fe17;outline-offset:2px}
+.motion-color-channels input:focus-visible{outline:1px solid #FF1F5A;outline-offset:4px}
+.motion-color-popover button:focus-visible{outline:2px solid #FF1F5A;outline-offset:2px}

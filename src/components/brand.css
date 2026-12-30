@@ -1,0 +1,7 @@
+@font-face{font-family:Archivo;src:url('/assets/archivo.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+.brand-logo{display:block;height:auto;overflow:visible}.brand-body{fill:var(--accent)}.brand-opening{fill:var(--bg)}.brand-pupil{fill:#fff}
+.brand-lid{transform-origin:200px 123px}.brand-logo .brand-pupil{transform:translateX(var(--look,0));transition:transform .25s cubic-bezier(.25,1,.5,1)}
+.brand-eye{display:block;height:auto}.brand-eye .brand-pupil{animation:brand-look 2.4s cubic-bezier(.76,0,.24,1) infinite}.brand-eye .brand-lid{animation:brand-blink 2.4s infinite}
+@keyframes brand-look{0%,100%{transform:translateX(-68px)}50%{transform:translateX(68px)}}@keyframes brand-blink{0%,44%,56%,100%{transform:none}49%,51%{transform:scaleY(.05)}}
+@media(prefers-reduced-motion:reduce){.brand-eye *{animation:none!important}}
+.brand-title{font-weight:800;font-stretch:75%;text-transform:uppercase;letter-spacing:-.012em;line-height:.95}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { FileStatus, GenerationRecord, StudioFile } from '../../../shared/studio';
+import { Eye } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
 import { Menu } from '../../components/ui';
 import { modelDisplayName } from '../../../shared/modelCatalog';
@@ -53,7 +54,7 @@ function Card({ file, actions, showProject }: { file: StudioFile; actions: FileA
 
 function Working({ record, onCancel, onRetry }: { record: GenerationRecord; onCancel: () => void; onRetry: () => void }) {
   const failed = record.status === 'erro';
-  return <article className={`st-card st-working ${failed ? 'failed' : ''}`}><div className="st-card-media">{failed ? <p>{record.error || 'A geração falhou.'}</p> : <><span className="st-spinner"/><p>{record.basePrompt}</p></>}</div>
+  return <article className={`st-card st-working ${failed ? 'failed' : ''}`}><div className="st-card-media">{failed ? <p>{record.error || 'A geração falhou.'}</p> : <><Eye/><p>{record.basePrompt}</p></>}</div>
     <footer><div><strong>{record.title} · v{String(record.version).padStart(2, '0')}</strong><span>{failed ? 'Não gerou' : 'Gerando…'}</span></div><button className="st-link" onClick={failed ? onRetry : onCancel}>{failed ? 'Recriar' : 'Cancelar'}</button></footer></article>;
 }
 

@@ -14,6 +14,10 @@ O StareLore Studio não tem vínculo com Higgsfield, Magnific, Onun ou OpenStudi
 
 Package names and resolved versions are recorded in `package.json` and `package-lock.json`. Their upstream licenses apply, including React, Vite, Playwright, GSAP, the MCP SDK, Radix UI, Keyline Icons, and other dependencies. Chromium and FFmpeg are external runtime dependencies with their own licenses and distribution requirements; they are not relicensed by this repository.
 
+## Marca e fonte
+
+O nome, a logo e o olho Starelore pertencem à Starelore e não são cobertos pela licença MIT. A fonte Archivo usa a SIL Open Font License ([texto](public/assets/ARCHIVO-OFL.txt)).
+
 ## Marks and artwork
 
 Onun names, logos, the README cover, and the bundled onboarding reference are Onun brand/media assets. Their inclusion does not grant a trademark license or represent a change in ownership. The cover is the artwork supplied for this repository; the onboarding image's provenance is documented in [src/assets/README.md](src/assets/README.md).

@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.1.0 (2026-12-30)
+
+- Interface com a identidade visual da Starelore: logo com o olho, rosa, fonte Archivo e olho piscando enquanto gera.
+
 ## 1.0.2 (2026-12-30)
 
 - O programa agora se chama StareLore Studio.

@@ -42,7 +42,7 @@ try {
   await tab('Imagem'); await page.getByLabel('Prompt').fill('Detetive parado na chuva'); await page.getByText('4 créditos').waitFor();
   await page.getByRole('button', { name: 'Nome da cena' }).click(); await page.getByLabel('Cena', { exact: true }).fill('S01 Detetive'); await page.getByRole('button', { name: 'Pronto' }).click();
   await page.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '2 takes' }).click(); await page.getByText('8 créditos').waitFor();
-  await page.locator('.st-generate').click(); await cards(2); await shot('02-imagem');
+  await page.locator('.st-generate').click(); await page.locator('.st-working .brand-eye').first().waitFor(); await shot('02-gerando'); await cards(2); await shot('02-imagem');
   assert.equal((await readdir(join(workspace, 'Clientes/Pessoal/Curta Noir/Imagens'))).length, 2);
   // Animar leva a imagem para o Vídeo e troca a rota do modelo
   await page.locator('.st-card-media').first().click(); await page.getByText('Copiar', { exact: true }).waitFor(); await shot('03-detalhe');

@@ -16,7 +16,7 @@ export function Detail({ file, actions, onClose, onStep, notify }: { file: Studi
     <div className="st-stage">{file.kind === 'image' ? <img src={file.url} alt={file.name}/> : file.kind === 'video' ? <video key={file.url} src={file.url} controls autoPlay loop playsInline/> : <audio src={file.url} controls autoPlay/>}
       <button className="st-step prev" aria-label="Anterior" onClick={() => onStep(-1)}><Icon name="chevron-left"/></button><button className="st-step next" aria-label="Próximo" onClick={() => onStep(1)}><Icon name="chevron-right"/></button></div>
     <aside className="st-info">
-      <header><div><Dialog.Title>{record ? record.title : file.name}</Dialog.Title><p>{record && `v${String(record.version).padStart(2, '0')} · `}{file.client} › {file.projectName}</p></div><Dialog.Close className="icon-button" aria-label="Fechar"><Icon name="close"/></Dialog.Close></header>
+      <header><div><Dialog.Title className="brand-title">{record ? record.title : file.name}</Dialog.Title><p>{record && `v${String(record.version).padStart(2, '0')} · `}{file.client} › {file.projectName}</p></div><Dialog.Close className="icon-button" aria-label="Fechar"><Icon name="close"/></Dialog.Close></header>
       <div className="st-info-actions">
         {record && <button className="button primary" onClick={() => actions.recreate(record)}><Icon name="undo" size={15}/>Recriar</button>}
         {file.kind === 'image' && <><button className="button" onClick={() => actions.animate(file)}><Icon name="video" size={15}/>Animar</button><button className="button" onClick={() => actions.reference(file)}><Icon name="link" size={15}/>Referência</button></>}

@@ -13,7 +13,7 @@
 .project-recovery-reload:hover{background:#fff;border-color:#fff}
 .project-recovery-projects{color:#c5c5c5;background:#202020;border-color:#343434}
 .project-recovery-projects:hover{color:#eee;background:#2c2c2c;border-color:#474747}
-.project-recovery-button:focus-visible{outline:2px solid var(--pink,#d1fe17);outline-offset:4px}
+.project-recovery-button:focus-visible{outline:2px solid var(--pink,#FF1F5A);outline-offset:4px}
 .project-recovery-button:active{transform:translateY(1px)}
 @media(max-width:520px){.project-recovery{padding:24px 20px}.project-recovery-stage{padding:36px 0 72px}.project-recovery-copy{padding:28px 24px 24px}.project-recovery-copy h1{font-size:21px}.project-recovery-actions{padding:20px 24px;gap:10px}.project-recovery-button{min-height:44px;flex:1 1 auto}}
 @media(prefers-reduced-motion:reduce){.project-recovery-button{transition:none}.project-recovery-button:active{transform:none}}

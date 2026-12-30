@@ -5,6 +5,7 @@ import type { CatalogModel } from '../../../shared/modelCatalog';
 import type { Project } from '../../../shared/project';
 import { api } from '../../lib/api';
 import { loadModelCatalog, type ProviderSettings } from '../../lib/modelCatalog';
+import { Eye, Logo } from '../../components/Brand';
 import { Icon, type IconName } from '../../components/Icon';
 import { IconButton, Menu, Modal } from '../../components/ui';
 import { Settings } from '../settings/Settings';
@@ -92,10 +93,10 @@ export function Studio() {
   const loaded = loadedFor === (projectId || 'todos');
 
   if (error && !data) return <main className="st-offline"><h1>O Estúdio não está respondendo</h1><p>{error}</p><p>Abra pelo arquivo Iniciar e tente de novo.</p><button className="button primary" onClick={() => void loadOverview()}>Tentar de novo</button></main>;
-  if (!data) return <main className="st-offline"><span className="st-spinner"/></main>;
+  if (!data) return <main className="st-offline"><Eye size={64}/></main>;
   return <div className="st-app">
     <aside className="st-side">
-      <button className="st-brand" onClick={() => go('')}><img src="/assets/estudio.svg" alt=""/>StareLore Studio</button>
+      <button className="st-brand" onClick={() => go('')}><Logo width={138}/><span>Studio</span></button>
       <label className="st-search"><Icon name="search" size={14}/><input aria-label="Buscar projeto" placeholder="Buscar projeto" value={search} onChange={event => setSearch(event.target.value)}/></label>
       <nav aria-label="Projetos"><button className={`st-row ${!projectId && tab !== 'custos' ? 'on' : ''}`} onClick={() => go('')}><Icon name="grid" size={15}/>Todos os projetos</button><button className={`st-row ${!projectId && tab === 'custos' ? 'on' : ''}`} onClick={() => go('', 'custos')}><Icon name="wallet" size={15}/>Gastos</button>
         <div className="st-side-title">Clientes<IconButton icon="plus" label="Novo cliente" onClick={() => setDialog({ type: 'client' })}/></div>
@@ -103,7 +104,7 @@ export function Studio() {
       <footer><button className="st-row" onClick={() => setSettings(true)}><Icon name="settings" size={15}/>Chaves e Claude{!configured.higgsfield && !configured.openrouter && <i className="st-dot" style={{ background: '#FACC15' }}/>}</button><button className="st-row" onClick={() => setDialog({ type: 'workspace' })} title={data.workspace}><Icon name="folder" size={15}/>Pasta de trabalho</button><small>versão {data.version}</small></footer>
     </aside>
     <main className="st-main" onDragOver={event => { if (project && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDropping(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false); }} onDropCapture={() => setDropping(false)} onDrop={event => { if (!project) return; event.preventDefault(); void importFiles([...event.dataTransfer.files]); }}>
-      <header className="st-top"><div className="st-title">{project ? <><small>{project.client}</small><h1>{project.name}</h1></> : <h1>{tab === 'custos' ? 'Gastos' : 'Projetos'}</h1>}</div>
+      <header className="st-top"><div className="st-title">{project ? <><small>{project.client}</small><h1 className="brand-title">{project.name}</h1></> : <h1 className="brand-title">{tab === 'custos' ? 'Gastos' : 'Projetos'}</h1>}</div>
         {project && <nav className="st-tabs" aria-label="Modos">{TABS.map(item => <button key={item.id} className={tab === item.id ? 'on' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => go(projectId, item.id)}><Icon name={item.icon} size={15}/>{item.label}</button>)}
           {project.spaces.length > 1 ? <Menu label="Abrir Space" className="st-tab-menu" trigger={<><Icon name="layers" size={15}/>Space<Icon name="chevron-down" size={11}/></>} items={[...project.spaces.map(space => ({ label: space.name, value: space.id })), { label: 'Novo Space', value: '+', icon: 'plus' as const, separator: true }]} onSelect={value => value === '+' ? setDialog({ type: 'space' }) : location.assign(`/space?project=${value}`)}/> : <a href={`/space?project=${projectId}`}><Icon name="layers" size={15}/>Space</a>}
           <a href={`/motion?project=${projectId}`}><Icon name="motion" size={15}/>Motion</a><button className={tab === 'custos' ? 'on' : ''} onClick={() => go(projectId, 'custos')}>Gastos</button></nav>}
@@ -111,8 +112,8 @@ export function Studio() {
       <div className={`st-scroll ${mode ? 'with-composer' : ''}`}>
         {tab === 'custos' ? <Costs key={projectId} projectId={projectId || undefined}/> : project ? loaded && <Gallery key={projectId + tab} files={files} records={records} actions={actions} only={mode === 'imagem' ? 'image' : mode === 'video' ? 'video' : mode === 'cinema' ? 'cinema' : undefined} onCancel={id => void attempt(() => api(`/jobs/${id}`, { method: 'DELETE' }), 'Cancelado aqui. Confira a cobrança no painel do provedor.')} empty={mode ? 'O que você gerar aparece aqui e na pasta do projeto.' : 'Projeto vazio. Gere algo ou arraste arquivos para cá.'}/>
           : <>{place.projectId && <p className="inline-error">Esse projeto não está mais na pasta de trabalho.</p>}{data.projects.length ? <div className="st-projects">{data.projects.map(item => <button key={item.id} className="st-project" onClick={() => go(item.id)}><span className="st-cover">{item.cover ? item.cover.kind === 'image' ? <img src={item.cover.url} alt="" loading="lazy"/> : <video src={`${item.cover.url}#t=0.1`} muted preload="metadata"/> : <Icon name="folder" size={28}/>}</span><strong>{item.name}</strong><span>{item.client}</span><span>{[item.images && `${item.images} img`, item.videos && `${item.videos} víd`, money(item)].filter(Boolean).join(' · ') || 'vazio'}</span></button>)}</div>
-            : <div className="st-welcome"><img src="/arte/generos/epic.jpg" alt=""/><h2>Crie o primeiro projeto</h2><p>Cada projeto é uma pasta no seu computador, com Imagens, Videos, Audios e Referencias.</p><button className="button primary" onClick={() => setDialog({ type: 'project' })}>Novo projeto</button></div>}
-            {files.length > 0 && loaded && <><h2 className="st-section">Tudo que foi gerado</h2><Gallery files={files} actions={actions} showProject empty=""/></>}</>}
+            : <div className="st-welcome"><img src="/arte/generos/epic.jpg" alt=""/><h2 className="brand-title">Crie o primeiro projeto</h2><p>Cada projeto é uma pasta no seu computador, com Imagens, Videos, Audios e Referencias.</p><button className="button primary" onClick={() => setDialog({ type: 'project' })}>Novo projeto</button></div>}
+            {files.length > 0 && loaded && <><h2 className="st-section brand-title">Tudo que foi gerado</h2><Gallery files={files} actions={actions} showProject empty=""/></>}</>}
       </div>
       {project && mode && draft && <Composer key={projectId + mode} projectId={projectId} mode={mode} models={models} configured={configured} draft={draft} onDraft={setDraft} onStarted={() => void loadFiles().catch(() => undefined)} onConnect={() => setSettings(true)} notify={setToast}/>}
       {dropping && project && <div className="st-drop">Solte para importar em {project.name}</div>}
