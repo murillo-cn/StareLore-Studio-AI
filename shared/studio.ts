@@ -1,6 +1,9 @@
 export const CATEGORIES = ['Imagens', 'Videos', 'Audios', 'Referencias'] as const;
 export type Category = typeof CATEGORIES[number];
 export type FileStatus = 'none' | 'review' | 'progress' | 'approved' | 'rejected';
+/** Tipos da Biblioteca: o que se reaproveita entre cenas. */
+export const LIBRARY_KINDS = ['personagem', 'estilo', 'produto', 'local'] as const;
+export type LibraryKind = typeof LIBRARY_KINDS[number];
 export type StudioMode = 'imagem' | 'video' | 'cinema' | 'space';
 export interface Cost { credits?: number; usd?: number; estimated: boolean }
 export interface GenerationRecord {
@@ -16,16 +19,22 @@ export interface StudioFile {
   /** Caminho dentro da pasta do projeto, sempre com `/`. É a identidade do arquivo. */
   path: string; name: string; url: string; category: Category; folder?: string;
   kind: 'image' | 'video' | 'audio'; bytes: number; createdAt: string;
-  favorite: boolean; status: FileStatus; projectId: string; projectName: string; client: string;
+  favorite: boolean; status: FileStatus; tags: string[]; library?: LibraryKind; projectId: string; projectName: string; client: string;
   generation?: GenerationRecord;
 }
 export interface StudioProject {
   id: string; name: string; client: string; folder: string; updatedAt: string; naming: string;
   images: number; videos: number; audios: number; cover?: { url: string; kind: 'image' | 'video' };
-  credits: number; usd: number; spaces: { id: string; name: string }[];
+  credits: number; usd: number; spaces: StudioSpace[];
+  color: string; pinned: boolean; folders: string[];
 }
+export interface StudioSpace { id: string; name: string; updatedAt: string; status: FileStatus; cover?: { url: string; kind: 'image' | 'video' }; nodes: number }
+export interface TrashItem { id: string; kind: 'file' | 'project'; name: string; client: string; project: string; deletedAt: string; bytes?: number; media?: StudioFile['kind']; url?: string }
 export interface StudioOverview { version: string; workspace: string; clients: string[]; projects: StudioProject[] }
 
+export const PROJECT_COLORS = ['#FF1F5A', '#7C5CFF', '#17C3B2', '#3D5A99', '#F5C518', '#A8503C', '#FF7A1A', '#4ADE80', '#60A5FA', '#E5E5E5'] as const;
+/** Sem cor escolhida, projetos do mesmo cliente saem com a mesma cor. */
+export function clientColor(client: string) { let sum = 0; for (const char of client) sum = (sum * 31 + char.codePointAt(0)!) >>> 0; return PROJECT_COLORS[sum % PROJECT_COLORS.length]; }
 export const NO_CLIENT = 'Sem cliente';
 export const DEFAULT_NAMING = '{titulo}_v{versao}_{modelo}_{id}';
 export const NAMING_TOKENS = ['titulo', 'versao', 'modelo', 'data', 'projeto', 'cliente', 'id'] as const;

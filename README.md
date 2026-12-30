@@ -10,7 +10,7 @@ Produção de imagem e vídeo com IA no seu computador. Cada projeto é uma past
 
 | Onde | O quê |
 | --- | --- |
-| `src/features/studio/` | Interface do Estúdio |
+| `src/features/studio/` | Interface do Estúdio (abas, projetos, criação) |
 | `src/features/canvas/`, `motion/` | Space e Motion |
 | `server/workspace.ts`, `library.ts` | Pastas, arquivos, prompts e gastos |
 | `server/jobs.ts`, `providers.ts` | Geração (Higgsfield e OpenRouter) |

@@ -12,7 +12,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createApp } from './app.js';
 import { createMcpServer } from './mcp.js';
 import { Credentials } from './credentials.js';
-import type { GenerationRecord, StudioFile, StudioOverview, StudioProject } from '../shared/studio.js';
+import type { GenerationRecord, StudioFile, StudioOverview, StudioProject, TrashItem } from '../shared/studio.js';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZasAAAAASUVORK5CYII=', 'base64');
 const MODEL = 'xai/grok-imagine-image-2.0';
@@ -183,4 +183,56 @@ test('Claude cria projeto, estima, gera e consulta gastos pelas ferramentas', as
     const job = await tool<{ jobs: { id: string }[] }>('studio_generate', { ...take, scene: 'S02', references: [listed.files[0].reference] });
     assert.equal((await s.finish(job.jobs[0].id)).status, 'complete');
   } finally { await client.close(); await server.close(); await s.clean(); }
+});
+
+test('organização: pastas, tags, biblioteca, cor e lixeira que volta', async () => {
+  const s = await start();
+  try {
+    const project = await s.call<StudioProject>('/api/studio/projects', 'POST', { name: 'Clipe', client: 'Banda' }), root = join(s.workspace, 'Clientes', 'Banda', 'Clipe'), at = `/api/studio/projects/${project.id}`;
+    const act = <T = StudioFile>(body: object) => s.call<T>(`${at}/actions`, 'POST', body), files = async () => (await s.call<{ files: StudioFile[] }>(`${at}/files`)).files;
+    const other = await s.call<StudioProject>('/api/studio/projects', 'POST', { name: 'Capa', client: 'Banda' });
+    assert.equal(other.color, project.color, 'mesmo cliente, mesma cor');
+    const painted = await s.call<StudioProject>(at, 'PATCH', { color: '#123456', pinned: true });
+    assert.deepEqual([painted.color, painted.pinned, painted.name], ['#123456', true, 'Clipe']);
+    await assert.rejects(s.call(at, 'PATCH', { color: 'red' }));
+
+    const job = await s.call<{ id: string }>('/api/generate', 'POST', generation(project.id, 'S01')); await s.finish(job.id);
+    await s.upload(project.id, 'ref.png', PNG);
+    await s.call(`${at}/folders`, 'POST', { name: 'Cena 01' });
+    assert.deepEqual((await s.call<StudioProject>(at)).folders, ['Cena 01']);
+    for (const file of await files()) await act({ action: 'move', path: file.path, folder: 'Cena 01/Base' });
+    const image = (await files()).find(file => file.category === 'Imagens')!;
+    assert.equal(image.folder, 'Cena 01/Base');
+    const tagged = await act({ action: 'annotate', path: image.path, tags: ['noite', ' noite ', 'final'], library: 'personagem', status: 'approved' });
+    assert.deepEqual([tagged.tags, tagged.library, tagged.generation?.title], [['noite', 'final'], 'personagem', 'S01']);
+
+    await assert.rejects(s.call(`${at}/folders`, 'PATCH', { name: 'Cena 01', to: 'Cena 01/Dentro' }));
+    await s.call(`${at}/folders`, 'PATCH', { name: 'Cena 01', to: 'Abertura' });
+    const renamed = (await files()).find(file => file.category === 'Imagens')!;
+    assert.deepEqual([renamed.folder, renamed.tags, renamed.library, renamed.generation?.title], ['Abertura/Base', ['noite', 'final'], 'personagem', 'S01']);
+    assert.deepEqual((await s.call<StudioProject>(at)).folders, ['Abertura', 'Abertura/Base']);
+    assert.equal((await act({ action: 'annotate', path: renamed.path, library: null })).library, undefined);
+
+    await writeFile(join(root, 'Imagens', 'Abertura', 'notas.txt'), 'não apague');
+    assert.deepEqual(await s.call(`${at}/folders?name=Abertura`, 'DELETE'), { files: 2 });
+    assert.equal(await readFile(join(root, 'Imagens', 'Abertura', 'notas.txt'), 'utf8'), 'não apague');
+    const trash = async () => (await s.call<{ items: TrashItem[] }>('/api/studio/trash')).items;
+    const items = await trash(); assert.equal(items.length, 2);
+    const lost = items.find(item => item.name.startsWith('S01'))!;
+    assert.equal((await fetch(s.base + lost.url)).status, 200);
+    assert.equal((await fetch(`${s.base}/api/studio/trash/${Buffer.from('Lixeira/../../dados/x').toString('base64url')}`)).status, 404);
+    await s.call('/api/studio/trash/restore', 'POST', { id: lost.id });
+    const back = (await files())[0]; assert.deepEqual([back.folder, back.status, back.tags, back.generation?.title], ['Abertura/Base', 'approved', ['noite', 'final'], 'S01']);
+
+    // Arquivo jogado na Lixeira por uma versão antiga, sem índice.
+    await rename(join(s.workspace, 'Lixeira', '.indice.json'), join(s.root, 'fora.json'));
+    const old = (await trash())[0]; await s.call('/api/studio/trash/restore', 'POST', { id: old.id }); assert.equal((await files()).length, 2);
+
+    await s.call(at, 'DELETE');
+    const gone = (await trash()).find(item => item.kind === 'project')!; assert.deepEqual([gone.name, gone.client], ['Clipe', 'Banda']);
+    assert.deepEqual(await s.call('/api/studio/trash/restore', 'POST', { id: gone.id }), { projectId: project.id });
+    const again = await s.call<StudioProject>(at); assert.deepEqual([again.name, again.color, (await files()).length], ['Clipe', '#123456', 2]);
+    const spaces = await s.call<StudioProject>(`${at}/spaces`, 'PATCH', { spaceId: project.id, status: 'progress' }); assert.equal(spaces.spaces[0].status, 'progress');
+    assert.equal(spaces.color, '#123456');
+  } finally { await s.clean(); }
 });

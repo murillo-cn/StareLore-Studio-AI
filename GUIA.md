@@ -8,7 +8,7 @@
    git clone https://github.com/murillo-cn/StareLore-Studio-AI.git StareLoreStudio
    ```
 3. Abra `Iniciar.bat` (Windows) ou `Iniciar.command` (Mac). A primeira vez demora mais.
-4. Em **Chaves e Claude**, cole a chave da API do Higgsfield. O saldo da API é separado do plano do site.
+4. Na engrenagem, em **Chaves e Claude**, cole a chave da API do Higgsfield. O saldo da API é separado do plano do site.
 
 Depois disso é só abrir o Iniciar. Ele busca a versão nova sozinho; não precisa baixar de novo.
 
@@ -28,14 +28,35 @@ StareLore Studio/                      pasta de trabalho
 └── Versoes/                     backup do programa a cada atualização
 ```
 
-- Colocou, renomeou ou apagou algo pelo Explorer? Clique em **Atualizar pastas**.
+- Colocou, renomeou ou apagou algo pelo Explorer? Clique em **Atualizar pastas** (setas circulares, no topo).
 - Subpastas funcionam: `Videos/Cena 03/`.
-- Trocar o local, inclusive para o Google Drive: **Pasta de trabalho**. As chaves nunca vão junto.
+- Trocar o local, inclusive para o Google Drive: engrenagem › **Pasta de trabalho**. As chaves nunca vão junto.
 - Com Drive em dois PCs, espere sincronizar e não edite o mesmo projeto nos dois ao mesmo tempo.
+
+## Organizar
+
+**Ícones do topo:** Início, Projetos, Biblioteca, Criar e Buscar (`Ctrl+K`).
+
+**Abas:** cada ferramenta, Space ou Motion abre na própria aba, e as abas voltam quando você reabre. Para abrir um projeto em aba própria, use `Ctrl+clique` ou o botão do meio.
+
+| Atalho | O que faz |
+| --- | --- |
+| `Alt+T` / `Alt+W` | Nova aba / fechar aba |
+| `Alt+Shift+T` | Reabrir a última fechada |
+| `Alt+1` a `Alt+9` | Ir para a aba |
+| `Ctrl+A`, `Shift+clique` | Selecionar vários arquivos |
+| `Delete` | Mandar a seleção para a Lixeira (com Desfazer) |
+
+- **Projeto:** Organizado (pastas, Spaces, arquivos por mês), Histórico (por dia), Biblioteca e Gastos.
+- **Mover:** arraste arquivos para uma pasta ou para outro projeto na lateral.
+- **Importar:** arraste do computador para dentro do projeto.
+- **Biblioteca:** marque um arquivo como personagem, estilo, produto ou local. Ele aparece em Referência em qualquer projeto.
+- **Status, tags e favoritos** ficam no cartão e valem nos filtros.
+- **Lixeira:** dá para restaurar. Para liberar espaço, apague pela pasta no computador.
 
 ## Criar
 
-| Aba | Para quê |
+| Ferramenta | Para quê |
 | --- | --- |
 | Imagem | Keyframes, personagens, cenários |
 | Vídeo | Texto ou imagem para vídeo, com movimento de câmera pronto |

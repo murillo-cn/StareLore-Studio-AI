@@ -35,6 +35,8 @@ import './features/settings/settings.css';
 const MotionEditor = lazy(() => import('./features/motion/MotionEditor').then(m => ({ default: m.MotionEditor })));
 type Mode = 'canvas' | 'motion' | 'library';
 const modeFromPath = (): Mode => location.pathname === '/motion' ? 'motion' : location.pathname === '/library' ? 'library' : 'canvas';
+/** O Estúdio abre Space e Motion dentro de abas; ali quem navega é ele. */
+const embedded = window.parent !== window;
 export default function App() {
     const { t } = useI18n();
     const { project, update, connection, saveState, saveError, loadError, flush, sync, undo, redo, canUndo, canRedo } = useProject();
@@ -84,7 +86,10 @@ export default function App() {
     useEffect(() => { const pop = () => { setMode(modeFromPath()); setInspected(null); }; window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop); }, []);
     const saveCurrentProject = async () => { if (loadError) throw new Error(loadError); if (connection === 'loading') throw new Error(t('Aguarde o projeto terminar de carregar.')); await flush(); };
     // O canvas salva sozinho; sair só garante que a última alteração chegou ao disco.
-    leaveToStudio.current = async () => { try { await saveCurrentProject(); location.href = `/?projeto=${encodeURIComponent(project.id)}`; } catch (error) { setToast(error instanceof Error ? error.message : t('Não foi possível salvar.')); } };
+    leaveToStudio.current = async () => { try { await saveCurrentProject(); if (embedded) window.parent.postMessage({ type: 'estudio:projeto', id: project.id }, location.origin); else location.href = `/?projeto=${encodeURIComponent(project.id)}`; } catch (error) { setToast(error instanceof Error ? error.message : t('Não foi possível salvar.')); } };
+    // Dentro de uma aba do Estúdio, só fecha depois que a última alteração chegou ao disco.
+    const saveForClose = useRef(saveCurrentProject); saveForClose.current = saveCurrentProject;
+    useEffect(() => { if (!embedded) return; const listen = (event: MessageEvent) => { if (event.origin !== location.origin || event.source !== window.parent || (event.data as { type?: string })?.type !== 'estudio:fechar') return; void saveForClose.current().then(() => window.parent.postMessage({ type: 'estudio:salvo' }, location.origin)).catch((error: unknown) => window.parent.postMessage({ type: 'estudio:salvo', error: error instanceof Error ? error.message : 'Não foi possível salvar.' }, location.origin)); }; window.addEventListener('message', listen); return () => window.removeEventListener('message', listen); }, []);
     useEffect(() => { if (!toast)
         return; const timer = setTimeout(() => setToast(''), 5000); return () => clearTimeout(timer); }, [toast]);
     const patch = useCallback((id: string, change: Partial<CanvasNode>) => update(p => ({ ...p, nodes: p.nodes.map(n => n.id === id ? { ...n, ...change } : n) })), [update]);

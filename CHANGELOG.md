@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.2.0 (2026-12-30)
+
+- Organização nova: abas para trabalhar em vários projetos, tela de projetos com pastas e cores, Biblioteca, tags, filtros, seleção múltipla, busca (Ctrl+K) e Lixeira com restaurar
+
 ## 1.1.0 (2026-12-30)
 
 - Interface com a identidade visual da Starelore: logo com o olho, rosa, fonte Archivo e olho piscando enquanto gera.

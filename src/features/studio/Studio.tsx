@@ -1,158 +1,178 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FileStatus, GenerationRecord, StudioFile, StudioOverview, StudioProject } from '../../../shared/studio';
-import { NAMING_TOKENS, NO_CLIENT } from '../../../shared/studio';
+import type { GenerationRecord, StudioFile, StudioOverview } from '../../../shared/studio';
 import type { CatalogModel } from '../../../shared/modelCatalog';
 import type { Project } from '../../../shared/project';
 import { api } from '../../lib/api';
 import { loadModelCatalog, type ProviderSettings } from '../../lib/modelCatalog';
 import { Eye, Logo } from '../../components/Brand';
-import { Icon, type IconName } from '../../components/Icon';
-import { IconButton, Menu, Modal } from '../../components/ui';
+import { Icon } from '../../components/Icon';
+import { IconButton, Menu } from '../../components/ui';
 import { Settings } from '../settings/Settings';
 import { newNode } from '../canvas/seed';
 import { placeNode } from '../canvas/layout';
-import { Composer, draftFrom, loadDraft, localReference, storeDraft, type ComposerMode, type Draft } from './Composer';
-import { Costs } from './Costs';
-import { Detail } from './Detail';
-import { Gallery, type FileActions } from './Gallery';
-import { money, routeFor } from './options';
+import { draftFrom, loadDraft, localReference, storeDraft, type ComposerMode, type Draft } from './Composer';
+import { Dialogs } from './Dialogs';
+import { Page } from './Pages';
+import { Search } from './Search';
+import { Studio as Context, loadPreferences, storePreferences, type DialogState, type FileActions, type Preferences, type StudioContext } from './context';
+import { routeFor } from './options';
 import { fileAction, message, studio, uploadFile } from './studioApi';
+import { PINNED, backIn, closeIn, describe, goIn, isPinned, loadTabs, openIn, storeTabs, toUrl, type Place, type Tab, type TabState } from './tabs';
 import '../settings/settings.css';
 import './studio.css';
 
-type Tab = 'galeria' | ComposerMode | 'custos';
-const TABS: { id: Tab; label: string; icon: IconName }[] = [{ id: 'galeria', label: 'Galeria', icon: 'grid' }, { id: 'imagem', label: 'Imagem', icon: 'image' }, { id: 'video', label: 'Vídeo', icon: 'video' }, { id: 'cinema', label: 'Cinema', icon: 'clapper' }];
-const isTab = (value: string | null): value is Tab => ['galeria', 'imagem', 'video', 'cinema', 'custos'].includes(value ?? '');
-const readUrl = () => { const query = new URLSearchParams(location.search), tab = query.get('aba'); return { projectId: query.get('projeto') ?? '', tab: isTab(tab) ? tab : 'galeria' as Tab }; };
-type Dialog = { type: 'project'; client?: string } | { type: 'client' } | { type: 'edit'; project: StudioProject } | { type: 'delete'; project: StudioProject } | { type: 'space' } | { type: 'transfer'; file: StudioFile; copy: boolean } | { type: 'rename'; file: StudioFile } | { type: 'workspace' };
+interface Notice { id: string; projectId: string; title: string; failed: boolean }
+const LAST = 'starelore-ultimo-projeto';
+function beep() { try { const audio = new AudioContext(), tone = audio.createOscillator(), gain = audio.createGain(); tone.frequency.value = 660; gain.gain.setValueAtTime(.08, audio.currentTime); gain.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + .5); tone.connect(gain).connect(audio.destination); tone.start(); tone.stop(audio.currentTime + .5); tone.onended = () => void audio.close(); } catch { /* Sem som, sem problema. */ } }
 
 export function Studio() {
-  const [place, setPlace] = useState(readUrl), [data, setData] = useState<StudioOverview | null>(null), [files, setFiles] = useState<StudioFile[]>([]), [records, setRecords] = useState<GenerationRecord[]>([]);
-  const [loadedFor, setLoadedFor] = useState(''), [error, setError] = useState(''), [toast, setToast] = useState(''), [dialog, setDialog] = useState<Dialog | null>(null), [openFile, setOpenFile] = useState<string | null>(null), [settings, setSettings] = useState(false), [refreshing, setRefreshing] = useState(false), [search, setSearch] = useState('');
-  const [models, setModels] = useState<CatalogModel[]>([]), [configured, setConfigured] = useState({ higgsfield: false, openrouter: false }), [draft, setDraftState] = useState<Draft | null>(null), [dropping, setDropping] = useState(false);
-  const project = data?.projects.find(item => item.id === place.projectId || item.spaces.some(space => space.id === place.projectId)), projectId = project?.id ?? '', tab = place.tab;
-  const mode = tab === 'imagem' || tab === 'video' || tab === 'cinema' ? tab : null;
+  const [state, setState] = useState<TabState>(loadTabs), [seen, setSeen] = useState<Set<string>>(() => new Set([state.active])), [data, setData] = useState<StudioOverview | null>(null), [error, setError] = useState(''), [revision, setRevision] = useState(0), [draftRevision, setDraftRevision] = useState(0), [focus, focusOn] = useState('');
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null), [dialog, setDialog] = useState<DialogState | null>(null), [searching, setSearching] = useState(false), [settings, setSettings] = useState(false), [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+  const [models, setModels] = useState<CatalogModel[]>([]), [configured, setConfigured] = useState({ higgsfield: false, openrouter: false }), [watched, setWatched] = useState<string[]>([]), [running, setRunning] = useState(0), [notices, setNotices] = useState<Notice[]>([]), [unread, setUnread] = useState(false), [lastProject, setLastProject] = useState(() => localStorage.getItem(LAST) ?? '');
+  const now = useRef(state); now.current = state;
+  const active = state.tabs.find(tab => tab.id === state.active)!;
 
-  const go = useCallback((id: string, next: Tab = 'galeria') => { const query = new URLSearchParams(); if (id) query.set('projeto', id); if (next !== 'galeria') query.set('aba', next); history.pushState(null, '', `/${query.size ? `?${query}` : ''}`); setPlace({ projectId: id, tab: next }); setOpenFile(null); }, []);
-  useEffect(() => { const pop = () => { setPlace(readUrl()); setOpenFile(null); }; window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop); }, []);
-  const loadOverview = useCallback(async () => { try { setData(await studio<StudioOverview>('/overview')); setError(''); } catch (cause) { setError(message(cause)); } }, []);
-  const current = useRef(projectId); current.current = projectId;
-  const loadFiles = useCallback(async () => {
-    const id = current.current;
-    const [next, generations] = await Promise.all([studio<{ files: StudioFile[] }>(id ? `/projects/${id}/files` : '/files'), id ? studio<{ generations: GenerationRecord[] }>(`/projects/${id}/generations`) : Promise.resolve({ generations: [] })]);
-    if (current.current !== id) return; setFiles(next.files); setRecords(generations.generations); setLoadedFor(id || 'todos');
+  // ------------------------------------------------------------------ abas
+  const change = useCallback((next: TabState) => {
+    const before = now.current; if (next === before) return;
+    now.current = next; setState(next); setSeen(current => current.has(next.active) ? current : new Set([...current, next.active])); storeTabs(next);
+    const place = next.tabs.find(tab => tab.id === next.active)!.place, url = toUrl(place);
+    if (next.active !== before.active || url !== location.pathname + location.search) history.pushState({ tab: next.active, place }, '', url);
   }, []);
-  useEffect(() => { void loadOverview(); }, [loadOverview]);
-  useEffect(() => { void loadFiles().catch(cause => setToast(message(cause))); }, [projectId, loadFiles]);
-  useEffect(() => { if (settings) return; void api<ProviderSettings>('/settings').then(result => setConfigured({ higgsfield: result.providers.higgsfield.configured, openrouter: result.providers.openrouter.configured })).catch(() => undefined); void loadModelCatalog('all').then(catalog => setModels(catalog.models)).catch(() => undefined); }, [settings]);
-  const running = records.some(record => record.status === 'gerando'), wasRunning = useRef(false);
-  useEffect(() => { if (wasRunning.current && !running) void loadOverview(); wasRunning.current = running; }, [running, loadOverview]);
-  // Rápido enquanto gera; devagar no resto, para pegar o que o Claude ou o Explorer mudaram.
-  useEffect(() => { const timer = setInterval(() => { if (!document.hidden) void loadFiles().catch(() => undefined); }, running ? 2500 : 15000); return () => clearInterval(timer); }, [running, loadFiles]);
-  useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 6000); return () => clearTimeout(timer); }, [toast]);
-  useEffect(() => { document.title = project ? `${project.name} · StareLore Studio` : 'StareLore Studio'; }, [project]);
-  useEffect(() => { setDraftState(projectId && mode ? loadDraft(projectId, mode) : null); }, [projectId, mode]);
-  const setDraft = (next: Draft) => { setDraftState(next); if (projectId && mode) storeDraft(projectId, mode, next); };
+  const open = useCallback((place: Place, fresh?: boolean) => change(openIn(now.current, place, fresh)), [change]);
+  const go = useCallback((place: Place) => change(goIn(now.current, now.current.active, place)), [change]);
+  useEffect(() => {
+    const first = now.current.tabs.find(tab => tab.id === now.current.active)!; history.replaceState({ tab: first.id, place: first.place }, '', toUrl(first.place));
+    const pop = (event: PopStateEvent) => { const target = event.state as { tab?: string; place?: Place } | null; if (!target?.tab || !target.place || !now.current.tabs.some(tab => tab.id === target.tab)) return; const next = goIn(now.current, target.tab, target.place); now.current = next; setState(next); setSeen(current => new Set([...current, next.active])); storeTabs(next); };
+    window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop);
+  }, []);
+  useEffect(() => { const id = active.place.projectId; if (id) { setLastProject(id); try { localStorage.setItem(LAST, id); } catch { /* Só nesta janela. */ } } }, [active.place.projectId]);
+  const frames = useRef(new Map<string, HTMLIFrameElement>()), closing = useRef(new Map<string, number>()), closed = useRef<Place[]>([]);
+  const notify = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), []);
+  const drop = useCallback((id: string) => { const tab = now.current.tabs.find(item => item.id === id); if (!tab) return; closed.current = [...closed.current.slice(-10), tab.place]; clearTimeout(closing.current.get(id)); closing.current.delete(id); frames.current.delete(id); change(closeIn(now.current, id)); setRevision(value => value + 1); }, [change]);
+  const close = useCallback((id: string) => {
+    if (isPinned(id)) return; const frame = frames.current.get(id);
+    // Space e Motion salvam antes de sair. Se não responderem, um segundo clique fecha assim mesmo.
+    if (!frame?.contentWindow || closing.current.has(id)) return drop(id);
+    closing.current.set(id, window.setTimeout(() => notify('Esta aba não confirmou que salvou. Clique em fechar de novo para sair assim mesmo.'), 4000));
+    frame.contentWindow.postMessage({ type: 'estudio:fechar' }, location.origin);
+  }, [drop, notify]);
+  useEffect(() => {
+    const listen = (event: MessageEvent) => {
+      if (event.origin !== location.origin) return; const id = [...frames.current].find(([, frame]) => frame.contentWindow === event.source)?.[0], sent = event.data as { type?: string; id?: string; error?: string } | null; if (!id) return;
+      if (sent?.type === 'estudio:projeto' && sent.id) { setRevision(value => value + 1); open({ view: 'projeto', projectId: sent.id }); }
+      if (sent?.type === 'estudio:salvo' && closing.current.has(id)) { if (!sent.error) return drop(id); clearTimeout(closing.current.get(id)); notify(`${sent.error} Clique em fechar de novo para sair assim mesmo.`); }
+    };
+    window.addEventListener('message', listen); return () => window.removeEventListener('message', listen);
+  }, [open, drop, notify]);
+  const blank = useCallback(() => { const id = crypto.randomUUID(); change({ active: id, tabs: [...now.current.tabs, { id, place: { view: 'ferramentas' }, back: [] }] }); }, [change]);
 
-  const reload = async () => { await Promise.all([loadOverview(), loadFiles()]); };
-  const attempt = async (work: () => Promise<unknown>, done?: string) => { try { await work(); await reload(); if (done) setToast(done); return true; } catch (cause) { setToast(message(cause)); return false; } };
-  const refresh = async () => { setRefreshing(true); try { const next = await studio<StudioOverview & { recovered: number }>('/refresh', 'POST', {}); setData(next); await loadFiles(); setToast(next.recovered ? `Pastas atualizadas. ${next.recovered} resultado(s) pendente(s) recuperado(s).` : 'Pastas atualizadas.'); } catch (cause) { setToast(message(cause)); } finally { setRefreshing(false); } };
-  /** Abre um modo com o rascunho já preenchido. */
-  const compose = (target: string, next: ComposerMode, value: Draft) => { storeDraft(target, next, value); if (target === projectId && next === mode) setDraftState(value); go(target, next); };
-  const withReference = async (file: StudioFile, animate: boolean) => {
-    const target = projectId || file.projectId, next: ComposerMode = animate ? 'video' : mode ?? 'imagem';
-    try {
-      const url = await localReference(file, target), base = loadDraft(target, next), references = animate ? [url] : [...base.references.filter(item => item !== url), url].slice(0, 8);
-      let model = base.model; const route = routeFor(models.filter(item => item.kind === base.kind), model, references.length);
-      // SOUL Cinema e parecidos só leem texto. Com referência, troca por um modelo que a aceite.
-      if (route?.capabilities?.referenceFields?.length === 0) { model = base.kind === 'image' ? 'xai/grok-imagine-image-2.0' : 'bytedance/seedance-2.5/text-to-video'; setToast('Troquei o modelo: o anterior não aceita imagem de referência.'); }
-      compose(target, next, { ...base, model, provider: model === base.model ? base.provider : 'higgsfield', references });
-    } catch (cause) { setToast(message(cause)); }
+  // ----------------------------------------------------------------- dados
+  const loadOverview = useCallback(async () => { try { const next = await studio<StudioOverview>('/overview'); setData(current => JSON.stringify(current) === JSON.stringify(next) ? current : next); setError(''); } catch (cause) { setError(message(cause)); } }, []);
+  const reload = useCallback(async () => { await loadOverview(); setRevision(value => value + 1); }, [loadOverview]);
+  useEffect(() => { void loadOverview(); }, [loadOverview, state.active]);
+  useEffect(() => { const timer = setInterval(() => { if (!document.hidden) void loadOverview(); }, 20000); return () => clearInterval(timer); }, [loadOverview]);
+  useEffect(() => { if (settings) return; void api<ProviderSettings>('/settings').then(result => setConfigured({ higgsfield: result.providers.higgsfield.configured, openrouter: result.providers.openrouter.configured })).catch(() => undefined); void loadModelCatalog('all').then(catalog => setModels(catalog.models)).catch(() => undefined); }, [settings]);
+  useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(null), toast.undo ? 10000 : 6000); return () => clearTimeout(timer); }, [toast]);
+  const attempt = useCallback(async (work: () => Promise<unknown>, done?: string) => { try { await work(); await reload(); if (done) notify(done); return true; } catch (cause) { notify(message(cause)); await reload(); return false; } }, [reload, notify]);
+  const prefer = useCallback((next: Partial<Preferences>) => setPreferences(current => { const value = { ...current, ...next }; storePreferences(value); return value; }), []);
+
+  // Uma geração é acompanhada aqui, então o aviso chega mesmo com a aba dela fechada.
+  const watch = useCallback((id: string) => setWatched(current => current.includes(id) ? current : [...current, id]), []);
+  const pending = useRef(new Map<string, Set<string>>()), latest = useRef({ preferences, data }); latest.current = { preferences, data };
+  useEffect(() => {
+    if (!watched.length) { setRunning(0); return; } let alive = true;
+    const check = async () => {
+      let total = 0, finished = false; const idle: string[] = [];
+      for (const id of watched) try {
+        const { generations } = await studio<{ generations: GenerationRecord[] }>(`/projects/${id}/generations`), before = pending.current.get(id) ?? new Set<string>(), still = new Set(generations.filter(item => item.status === 'gerando').map(item => item.id));
+        if (!alive) return;
+        for (const record of generations) if (before.has(record.id) && !still.has(record.id)) {
+          finished = true; if (record.status === 'cancelado') continue; const failed = record.status === 'erro', name = latest.current.data?.projects.find(item => item.id === id)?.name ?? '';
+          setNotices(current => [{ id: record.id, projectId: id, title: `${record.title} v${String(record.version).padStart(2, '0')}`, failed }, ...current].slice(0, 12)); setUnread(true);
+          if (latest.current.preferences.sound) beep();
+          if (latest.current.preferences.notify && !document.hasFocus() && 'Notification' in window && Notification.permission === 'granted') new Notification(failed ? 'Não gerou' : 'Geração pronta', { body: `${record.title} · ${name}`, tag: record.id });
+        }
+        pending.current.set(id, still); total += still.size; if (!still.size) idle.push(id);
+      } catch { /* Tenta de novo na próxima volta. */ }
+      if (!alive) return; setRunning(total); if (finished) void reload();
+      if (idle.length) setWatched(current => current.filter(id => !idle.includes(id)));
+    };
+    void check(); const timer = setInterval(() => void check(), 2500); return () => { alive = false; clearInterval(timer); };
+  }, [watched, reload]);
+
+  // ----------------------------------------------------------------- ações
+  const compose = useCallback((projectId: string, mode: ComposerMode, draft: Draft) => { storeDraft(projectId, mode, draft); setDraftRevision(value => value + 1); open({ view: 'criar', projectId, mode }); }, [open]);
+  const upload = useCallback(async (projectId: string, list: File[], options: { folder?: string; library?: StudioFile['library'] } = {}) => {
+    if (!list.length) return; notify(`Importando ${list.length} arquivo(s)…`); let failed = '';
+    for (const file of list) try { const saved = await uploadFile(projectId, file, options.library ? 'Referencias' : undefined), placed = options.folder ? await fileAction(saved, 'move', { folder: options.folder }) : saved; if (options.library) await fileAction(placed, 'annotate', { library: options.library }); } catch (cause) { failed = `${file.name}: ${message(cause)}`; }
+    await reload(); notify(failed || 'Importado para a pasta do projeto.');
+  }, [notify, reload]);
+  const each = useCallback(async (files: StudioFile[], work: (file: StudioFile) => Promise<unknown>) => { let failed = ''; for (const file of files) try { await work(file); } catch (cause) { failed = `${file.name}: ${message(cause)}`; } await reload(); if (failed) notify(failed); return !failed; }, [reload, notify]);
+  const catalog = useRef(models); catalog.current = models;
+  const actions = useMemo<FileActions>(() => {
+    const many = (files: StudioFile[], one: string, more: string) => files.length === 1 ? one : `${files.length} ${more}`;
+    const withReference = async (file: StudioFile, mode: ComposerMode, only: boolean) => {
+      try {
+        const url = await localReference(file, file.projectId), base = loadDraft(file.projectId, mode), references = only ? [url] : [...base.references.filter(item => item !== url), url].slice(0, 8);
+        let model = base.model; const route = routeFor(catalog.current.filter(item => item.kind === base.kind), model, references.length);
+        // SOUL Cinema e parecidos só leem texto. Com referência, troca por um modelo que a aceite.
+        if (route?.capabilities?.referenceFields?.length === 0) { model = base.kind === 'image' ? 'xai/grok-imagine-image-2.0' : 'bytedance/seedance-2.5/text-to-video'; notify('Troquei o modelo: o anterior não aceita imagem de referência.'); }
+        compose(file.projectId, mode, { ...base, model, provider: model === base.model ? base.provider : 'higgsfield', references });
+      } catch (cause) { notify(message(cause)); }
+    };
+    return {
+      favorite: (files, on) => void each(files, file => fileAction(file, 'annotate', { favorite: on })),
+      status: (files, status) => void each(files, file => fileAction(file, 'annotate', { status })),
+      tag: (files, tag, on) => void each(files.filter(file => file.tags.includes(tag) !== on), file => fileAction(file, 'annotate', { tags: on ? [...file.tags, tag] : file.tags.filter(item => item !== tag) })),
+      library: (files, library) => void each(files, file => fileAction(file, 'annotate', { library })).then(ok => ok && notify(library ? 'Está na Biblioteca.' : 'Saiu da Biblioteca.')),
+      move: (files, to) => { if (!files.length) return; void each(files, file => fileAction(file, 'move', to)).then(ok => ok && notify(`${many(files, 'Movido', 'arquivos movidos')}${to.folder ? ` para ${to.folder}` : ''}.`)); },
+      transfer: (files, copy) => setDialog({ type: 'transfer', files, copy }), rename: file => setDialog({ type: 'rename', file }),
+      trash: files => { const gone: string[] = []; void each(files, async file => { gone.push((await fileAction<{ id: string }>(file, 'trash')).id); }).then(ok => ok && notify(many(files, 'Foi para a Lixeira.', 'arquivos foram para a Lixeira.'), () => void attempt(async () => { for (const id of gone) await studio('/trash/restore', 'POST', { id }); }, 'Restaurado.'))); },
+      download: files => files.forEach((file, index) => setTimeout(() => { const anchor = document.createElement('a'); anchor.href = `${file.url}?download`; anchor.download = file.name; anchor.click(); }, index * 350)),
+      recreate: (record, projectId) => { const next = draftFrom(record); compose(projectId, next.mode, next.draft); notify('Tudo preenchido como no original. Ajuste e clique em Gerar.'); },
+      reference: (file, mode) => void withReference(file, mode ?? 'imagem', false), animate: file => void withReference(file, 'video', true),
+      space: (file, spaceId) => void (async () => {
+        try {
+          const document = await api<Project>(`/projects/${spaceId}`), base = newNode(file.kind === 'video' ? 'video' : 'reference', 120, 120);
+          const node = placeNode({ ...base, title: (file.generation?.title ?? file.name).slice(0, 200), media: file.url, prompt: file.generation?.basePrompt ?? '', ...(file.generation ? { model: file.generation.model, provider: file.generation.provider } : {}) }, document.nodes, document.nodes.at(-1)?.id);
+          await api(`/projects/${spaceId}`, { method: 'PUT', body: JSON.stringify({ project: { ...document, nodes: [...document.nodes, node] }, expectedRevision: document.revision }) }); await reload(); notify('Enviado ao Space.');
+        } catch (cause) { notify(message(cause)); }
+      })(),
+    };
+  }, [each, compose, notify, attempt, reload]);
+  const refresh = async () => { try { const next = await studio<StudioOverview & { recovered: number }>('/refresh', 'POST', {}); await reload(); notify(next.recovered ? `Pastas atualizadas. ${next.recovered} resultado(s) pendente(s) recuperado(s).` : 'Pastas atualizadas.'); } catch (cause) { notify(message(cause)); } };
+
+  const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  keys.current = event => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.code === 'KeyK') { event.preventDefault(); if (!document.querySelector('[role=dialog]')) setSearching(true); return; }
+    if (!event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code === 'KeyT') { event.preventDefault(); if (!event.shiftKey) return blank(); const place = closed.current.pop(); if (place) open(place, true); }
+    else if (event.code === 'KeyW') { event.preventDefault(); close(state.active); }
+    else if (/^Digit[1-9]$/.test(event.code)) { const tab = state.tabs.filter(item => !isPinned(item.id))[Number(event.code.slice(5)) - 1]; if (tab) { event.preventDefault(); change({ ...now.current, active: tab.id }); } }
   };
-  const toSpace = async (file: StudioFile, spaceId: string) => {
-    try {
-      const document = await api<Project>(`/projects/${spaceId}`), base = newNode(file.kind === 'video' ? 'video' : 'reference', 120, 120);
-      const node = placeNode({ ...base, title: (file.generation?.title ?? file.name).slice(0, 200), media: file.url, prompt: file.generation?.basePrompt ?? '', ...(file.generation ? { model: file.generation.model, provider: file.generation.provider } : {}) }, document.nodes, document.nodes.at(-1)?.id);
-      await api(`/projects/${spaceId}`, { method: 'PUT', body: JSON.stringify({ project: { ...document, nodes: [...document.nodes, node] }, expectedRevision: document.revision }) }); setToast('Enviado ao Space.');
-    } catch (cause) { setToast(message(cause)); }
-  };
-  const actions: FileActions = {
-    open: file => setOpenFile(file.projectId + file.path),
-    favorite: file => void attempt(() => fileAction(file, 'annotate', { favorite: !file.favorite })),
-    status: (file, status: FileStatus) => void attempt(() => fileAction(file, 'annotate', { status })),
-    recreate: record => { const owner = projectId || files.find(file => file.generation?.id === record.id)?.projectId; if (!owner) return; const next = draftFrom(record); compose(owner, next.mode, next.draft); setToast('Tudo preenchido como no original. Ajuste e clique em Gerar.'); },
-    reference: file => void withReference(file, false), animate: file => void withReference(file, true),
-    space: file => void toSpace(file, file.projectId), transfer: (file, copy) => setDialog({ type: 'transfer', file, copy }), rename: file => setDialog({ type: 'rename', file }),
-    trash: file => { setOpenFile(null); void attempt(() => fileAction(file, 'trash'), 'Foi para a pasta Lixeira.'); },
-  };
-  const importFiles = async (list: File[]) => { if (!projectId || !list.length) return; setToast(`Importando ${list.length} arquivo(s)…`); let failed = ''; for (const file of list) try { await uploadFile(projectId, file); } catch (cause) { failed = `${file.name}: ${message(cause)}`; } await reload(); setToast(failed || 'Importado para a pasta do projeto.'); };
-  const input = useRef<HTMLInputElement>(null);
-  const clients = useMemo(() => { const term = search.toLowerCase(); return (data?.clients ?? []).map(name => ({ name, projects: (data?.projects ?? []).filter(item => item.client === name && (!term || `${name} ${item.name}`.toLowerCase().includes(term))) })).filter(client => !term || client.projects.length); }, [data, search]);
-  const shownIndex = files.findIndex(file => file.projectId + file.path === openFile), shown = files[shownIndex];
-  const step = useCallback((by: 1 | -1) => setOpenFile(id => { const index = files.findIndex(file => file.projectId + file.path === id), next = files[index + by]; return next ? next.projectId + next.path : id; }), [files]);
-  const loaded = loadedFor === (projectId || 'todos');
+  useEffect(() => { const press = (event: KeyboardEvent) => keys.current(event); window.addEventListener('keydown', press); return () => window.removeEventListener('keydown', press); }, []);
+
+  const value = useMemo<StudioContext | null>(() => data && { data, models, configured, preferences, prefer, revision, reload, draftRevision, open, go, dialog: setDialog, settings: () => setSettings(true), notify, attempt, focus, focusOn, watch, compose, upload, actions }, [data, models, configured, preferences, prefer, revision, reload, draftRevision, open, go, notify, attempt, focus, watch, compose, upload, actions]);
+  const label = data ? describe(active.place, data, true).title : '';
+  useEffect(() => { document.title = label && active.place.view !== 'inicio' ? `${label} · StareLore Studio` : 'StareLore Studio'; }, [label, active.place.view]);
 
   if (error && !data) return <main className="st-offline"><h1>O Estúdio não está respondendo</h1><p>{error}</p><p>Abra pelo arquivo Iniciar e tente de novo.</p><button className="button primary" onClick={() => void loadOverview()}>Tentar de novo</button></main>;
-  if (!data) return <main className="st-offline"><Eye size={64}/></main>;
-  return <div className="st-app">
-    <aside className="st-side">
-      <button className="st-brand" onClick={() => go('')}><Logo width={138}/><span>Studio</span></button>
-      <label className="st-search"><Icon name="search" size={14}/><input aria-label="Buscar projeto" placeholder="Buscar projeto" value={search} onChange={event => setSearch(event.target.value)}/></label>
-      <nav aria-label="Projetos"><button className={`st-row ${!projectId && tab !== 'custos' ? 'on' : ''}`} onClick={() => go('')}><Icon name="grid" size={15}/>Todos os projetos</button><button className={`st-row ${!projectId && tab === 'custos' ? 'on' : ''}`} onClick={() => go('', 'custos')}><Icon name="wallet" size={15}/>Gastos</button>
-        <div className="st-side-title">Clientes<IconButton icon="plus" label="Novo cliente" onClick={() => setDialog({ type: 'client' })}/></div>
-        {clients.map(client => <details key={client.name} open><summary><Icon name="folder" size={14}/><span>{client.name}</span><button aria-label={`Novo projeto em ${client.name}`} onClick={event => { event.preventDefault(); setDialog({ type: 'project', client: client.name }); }}><Icon name="plus" size={13}/></button></summary>{client.projects.map(item => <button key={item.id} className={`st-row sub ${item.id === projectId ? 'on' : ''}`} aria-current={item.id === projectId ? 'page' : undefined} onClick={() => go(item.id, tab === 'custos' ? 'galeria' : tab)}>{item.name}</button>)}</details>)}</nav>
-      <footer><button className="st-row" onClick={() => setSettings(true)}><Icon name="settings" size={15}/>Chaves e Claude{!configured.higgsfield && !configured.openrouter && <i className="st-dot" style={{ background: '#FACC15' }}/>}</button><button className="st-row" onClick={() => setDialog({ type: 'workspace' })} title={data.workspace}><Icon name="folder" size={15}/>Pasta de trabalho</button><small>versão {data.version}</small></footer>
-    </aside>
-    <main className="st-main" onDragOver={event => { if (project && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDropping(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false); }} onDropCapture={() => setDropping(false)} onDrop={event => { if (!project) return; event.preventDefault(); void importFiles([...event.dataTransfer.files]); }}>
-      <header className="st-top"><div className="st-title">{project ? <><small>{project.client}</small><h1 className="brand-title">{project.name}</h1></> : <h1 className="brand-title">{tab === 'custos' ? 'Gastos' : 'Projetos'}</h1>}</div>
-        {project && <nav className="st-tabs" aria-label="Modos">{TABS.map(item => <button key={item.id} className={tab === item.id ? 'on' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => go(projectId, item.id)}><Icon name={item.icon} size={15}/>{item.label}</button>)}
-          {project.spaces.length > 1 ? <Menu label="Abrir Space" className="st-tab-menu" trigger={<><Icon name="layers" size={15}/>Space<Icon name="chevron-down" size={11}/></>} items={[...project.spaces.map(space => ({ label: space.name, value: space.id })), { label: 'Novo Space', value: '+', icon: 'plus' as const, separator: true }]} onSelect={value => value === '+' ? setDialog({ type: 'space' }) : location.assign(`/space?project=${value}`)}/> : <a href={`/space?project=${projectId}`}><Icon name="layers" size={15}/>Space</a>}
-          <a href={`/motion?project=${projectId}`}><Icon name="motion" size={15}/>Motion</a><button className={tab === 'custos' ? 'on' : ''} onClick={() => go(projectId, 'custos')}>Gastos</button></nav>}
-        <div className="st-top-actions">{project ? <><button className="button" onClick={() => input.current?.click()}><Icon name="upload" size={15}/>Importar</button><IconButton icon="refresh" label="Atualizar pastas" disabled={refreshing} onClick={() => void refresh()}/><Menu label="Ações do projeto" className="icon-button" align="end" trigger={<Icon name="more"/>} items={[{ label: 'Abrir pasta no computador', value: 'folder', icon: 'folder' }, { label: 'Novo Space', value: 'space', icon: 'layers' }, { label: 'Nome, cliente e arquivos', value: 'edit', icon: 'sliders' }, { label: 'Mandar para a Lixeira', value: 'delete', icon: 'trash', danger: true, separator: true }]} onSelect={value => value === 'folder' ? void studio('/open-folder', 'POST', { projectId }).catch(cause => setToast(message(cause))) : value === 'space' ? setDialog({ type: 'space' }) : setDialog({ type: value as 'edit' | 'delete', project })}/></> : <><IconButton icon="refresh" label="Atualizar pastas" disabled={refreshing} onClick={() => void refresh()}/><button className="button primary" onClick={() => setDialog({ type: 'project' })}><Icon name="plus" size={15}/>Novo projeto</button></>}</div></header>
-      <div className={`st-scroll ${mode ? 'with-composer' : ''}`}>
-        {tab === 'custos' ? <Costs key={projectId} projectId={projectId || undefined}/> : project ? loaded && <Gallery key={projectId + tab} files={files} records={records} actions={actions} only={mode === 'imagem' ? 'image' : mode === 'video' ? 'video' : mode === 'cinema' ? 'cinema' : undefined} onCancel={id => void attempt(() => api(`/jobs/${id}`, { method: 'DELETE' }), 'Cancelado aqui. Confira a cobrança no painel do provedor.')} empty={mode ? 'O que você gerar aparece aqui e na pasta do projeto.' : 'Projeto vazio. Gere algo ou arraste arquivos para cá.'}/>
-          : <>{place.projectId && <p className="inline-error">Esse projeto não está mais na pasta de trabalho.</p>}{data.projects.length ? <div className="st-projects">{data.projects.map(item => <button key={item.id} className="st-project" onClick={() => go(item.id)}><span className="st-cover">{item.cover ? item.cover.kind === 'image' ? <img src={item.cover.url} alt="" loading="lazy"/> : <video src={`${item.cover.url}#t=0.1`} muted preload="metadata"/> : <Icon name="folder" size={28}/>}</span><strong>{item.name}</strong><span>{item.client}</span><span>{[item.images && `${item.images} img`, item.videos && `${item.videos} víd`, money(item)].filter(Boolean).join(' · ') || 'vazio'}</span></button>)}</div>
-            : <div className="st-welcome"><img src="/arte/generos/epic.jpg" alt=""/><h2 className="brand-title">Crie o primeiro projeto</h2><p>Cada projeto é uma pasta no seu computador, com Imagens, Videos, Audios e Referencias.</p><button className="button primary" onClick={() => setDialog({ type: 'project' })}>Novo projeto</button></div>}
-            {files.length > 0 && loaded && <><h2 className="st-section brand-title">Tudo que foi gerado</h2><Gallery files={files} actions={actions} showProject empty=""/></>}</>}
-      </div>
-      {project && mode && draft && <Composer key={projectId + mode} projectId={projectId} mode={mode} models={models} configured={configured} draft={draft} onDraft={setDraft} onStarted={() => void loadFiles().catch(() => undefined)} onConnect={() => setSettings(true)} notify={setToast}/>}
-      {dropping && project && <div className="st-drop">Solte para importar em {project.name}</div>}
-    </main>
-    <input ref={input} type="file" accept="image/*,video/mp4,video/webm,video/quicktime,audio/*" multiple hidden onChange={event => { void importFiles([...event.target.files ?? []]); event.target.value = ''; }}/>
-    {shown && <Detail file={shown} actions={actions} onClose={() => setOpenFile(null)} onStep={step} notify={setToast}/>}
-    {dialog && <Dialogs dialog={dialog} data={data} projectId={projectId} onClose={() => setDialog(null)} onDone={async (text, next) => { setDialog(null); await reload(); if (next !== undefined) go(next, next === projectId ? tab : 'galeria'); setToast(text); }}/>}
+  if (!data || !value) return <main className="st-offline"><Eye size={64}/></main>;
+  const opened = state.tabs.filter(tab => !isPinned(tab.id));
+  const body = (tab: Tab) => tab.place.view === 'space' || tab.place.view === 'motion' ? <iframe ref={frame => { if (frame) frames.current.set(tab.id, frame); }} title={describe(tab.place, data, true).title} src={`/${tab.place.view}?project=${encodeURIComponent(tab.place.spaceId ?? '')}`} allow="fullscreen; clipboard-read; clipboard-write"/> : <Page place={tab.place} active={tab.id === state.active} lastProject={lastProject} onSearch={() => setSearching(true)}/>;
+  return <Context.Provider value={value}><div className="st-app">
+    <header className="st-bar"><button className="st-brand" aria-label="Início" onClick={() => open({ view: 'inicio' })}><Logo width={92}/></button>
+      <nav className="st-pins" aria-label="Principal">{PINNED.map(item => <IconButton key={item.id} icon={item.icon} label={item.label} active={state.active === item.id} onClick={() => state.active === item.id ? go({ view: item.view }) : change({ ...now.current, active: item.id })}/>)}<IconButton icon="search" label="Buscar (Ctrl K)" onClick={() => setSearching(true)}/></nav>
+      <div className="st-nav"><IconButton icon="back" label="Voltar" disabled={!active.back.length} onClick={() => change(backIn(now.current))}/><IconButton icon="refresh" label="Atualizar pastas" onClick={() => void refresh()}/></div>
+      <div className="st-strip-tabs" role="tablist" aria-label="Abas abertas">{opened.map(tab => { const info = describe(tab.place, data, preferences.projectInTabs), on = tab.id === state.active; return <div key={tab.id} className={`st-tab ${on ? 'on' : ''}`}><button role="tab" aria-selected={on} title={describe(tab.place, data, true).title} ref={element => { if (on) element?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }} onClick={() => change({ ...now.current, active: tab.id })} onAuxClick={event => { if (event.button === 1) { event.preventDefault(); close(tab.id); } }}>{info.icon === 'folder' && info.color ? <i className="st-square" style={{ background: info.color }}/> : <span style={{ color: info.color }}><Icon name={info.icon} size={15}/></span>}<span>{info.title}</span></button><button className="st-tab-close" aria-label={`Fechar ${info.title}`} onClick={() => close(tab.id)}><Icon name="close" size={12}/></button></div>; })}<IconButton icon="plus" label="Nova aba (Alt T)" onClick={blank}/></div>
+      <div className="st-bar-end">{running > 0 && <span className="st-running" role="status"><Eye size={24}/>{running}</span>}
+        <span className={unread ? 'st-unread' : ''} onClick={() => setUnread(false)}><Menu label="Avisos" className="icon-button" align="end" trigger={<Icon name="bell"/>} items={notices.length ? notices.map(item => ({ label: `${item.failed ? 'Não gerou' : 'Pronto'}: ${item.title}`, value: item.id, icon: item.failed ? 'status-rejected' as const : 'status-approved' as const })) : [{ label: 'Nenhum aviso ainda', value: '', disabled: true }]} onSelect={id => { const item = notices.find(notice => notice.id === id); if (item) open({ view: 'projeto', projectId: item.projectId, section: 'historico' }); }}/></span>
+        <Menu label="Menu" className={`icon-button ${!configured.higgsfield && !configured.openrouter ? 'st-unread' : ''}`} align="end" trigger={<Icon name="settings"/>} items={[{ label: 'Chaves e Claude', value: 'keys', icon: 'settings' }, { label: 'Preferências e atalhos', value: 'preferences', icon: 'sliders' }, { label: 'Gastos', value: 'costs', icon: 'wallet' }, { label: 'Pasta de trabalho', value: 'workspace', icon: 'folder' }, { label: `Versão ${data.version}`, value: 'version', disabled: true, separator: true }]} onSelect={item => item === 'keys' ? setSettings(true) : item === 'costs' ? open({ view: 'gastos' }) : setDialog({ type: item as 'preferences' | 'workspace' })}/></div></header>
+    <div className="st-pages">{state.tabs.filter(tab => seen.has(tab.id)).map(tab => <div key={tab.id} className={`st-page ${tab.id === state.active ? 'on' : ''}`} inert={tab.id !== state.active}>{body(tab)}</div>)}</div>
+    {dialog && <Dialogs dialog={dialog} lastProject={lastProject} onClose={() => setDialog(null)}/>}
+    {searching && <Search project={data.projects.find(item => item.id === lastProject)?.id ?? data.projects[0]?.id ?? ''} onClose={() => setSearching(false)}/>}
     <Settings open={settings} onClose={() => setSettings(false)} initialTab="providers" initialProvider="higgsfield"/>
-    {toast && <div className="toast" role="status">{toast}<IconButton icon="close" label="Fechar aviso" onClick={() => setToast('')}/></div>}
-  </div>;
-}
-
-function Dialogs({ dialog, data, projectId, onClose, onDone }: { dialog: Dialog; data: StudioOverview; projectId: string; onClose: () => void; onDone: (text: string, go?: string) => Promise<void> }) {
-  const editing = dialog.type === 'edit' ? dialog.project : undefined, renaming = dialog.type === 'rename' ? dialog.file : undefined;
-  const [name, setName] = useState(editing?.name ?? renaming?.name.replace(/\.[^.]+$/, '') ?? (dialog.type === 'workspace' ? data.workspace : '')), [client, setClient] = useState(editing?.client ?? (dialog.type === 'project' ? dialog.client ?? '' : '')), [extra, setExtra] = useState(editing?.naming ?? renaming?.folder ?? ''), [target, setTarget] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const submit = async () => {
-    setBusy(true); setError('');
-    try {
-      if (dialog.type === 'client') { await studio('/clients', 'POST', { name }); await onDone('Cliente criado.'); }
-      else if (dialog.type === 'project') { const created = await studio<StudioProject>('/projects', 'POST', { name, client: client || NO_CLIENT }); await onDone(`Pasta criada em ${created.client}.`, created.id); }
-      else if (dialog.type === 'edit') { await studio(`/projects/${dialog.project.id}`, 'PATCH', { name, client: client || NO_CLIENT, naming: extra }); await onDone('Projeto atualizado.'); }
-      else if (dialog.type === 'delete') { await studio(`/projects/${dialog.project.id}`, 'DELETE'); await onDone('O projeto foi para a pasta Lixeira.', ''); }
-      else if (dialog.type === 'space') { const space = await studio<{ id: string }>(`/projects/${projectId}/spaces`, 'POST', { name }); location.assign(`/space?project=${space.id}`); }
-      else if (dialog.type === 'rename') { await fileAction(dialog.file, 'move', { name, folder: extra }); await onDone('Arquivo renomeado.'); }
-      else if (dialog.type === 'transfer') { await fileAction(dialog.file, dialog.copy ? 'copy' : 'move', { projectId: target }); await onDone(dialog.copy ? 'Copiado.' : 'Movido.'); }
-      else { const result = await studio<{ restart: boolean }>('/workspace', 'PUT', { path: name }); await onDone(result.restart ? 'Pasta salva. Feche e abra o Estúdio para usar.' : 'Já é a pasta em uso.'); }
-    } catch (cause) { setError(message(cause)); setBusy(false); }
-  };
-  const titles = { project: 'Novo projeto', client: 'Novo cliente', edit: 'Projeto', delete: 'Mandar para a Lixeira?', space: 'Novo Space', rename: 'Arquivo', transfer: dialog.type === 'transfer' && dialog.copy ? 'Copiar para' : 'Mover para', workspace: 'Pasta de trabalho' };
-  const clientField = <label>Cliente ou categoria<input className="text-input" list="st-clientes" placeholder={NO_CLIENT} maxLength={80} value={client} onChange={event => setClient(event.target.value)}/><datalist id="st-clientes">{data.clients.map(item => <option key={item} value={item}/>)}</datalist></label>;
-  return <Modal open onOpenChange={open => !open && onClose()} title={titles[dialog.type]}><form className="form-stack" onSubmit={event => { event.preventDefault(); void submit(); }}>
-    {dialog.type === 'delete' ? <p className="muted st-note">A pasta inteira de “{dialog.project.name}” vai para Lixeira, dentro da pasta de trabalho. Nada é apagado de vez.</p>
-      : dialog.type === 'transfer' ? <label>Projeto<select className="text-input" value={target} onChange={event => setTarget(event.target.value)}><option value="">Escolha</option>{data.projects.filter(item => item.id !== dialog.file.projectId).map(item => <option key={item.id} value={item.id}>{item.client} › {item.name}</option>)}</select></label>
-      : <label>{dialog.type === 'workspace' ? 'Caminho completo' : 'Nome'}<input className="text-input" autoFocus required maxLength={dialog.type === 'workspace' ? 1000 : 80} value={name} onChange={event => setName(event.target.value)}/></label>}
-    {dialog.type === 'workspace' && <p className="muted st-note">Pode ser uma pasta do Google Drive para computador. Os projetos atuais não são movidos: copie a pasta antes, se quiser levar tudo. Suas chaves ficam fora dela.</p>}
-    {(dialog.type === 'project' || dialog.type === 'edit') && clientField}
-    {dialog.type === 'edit' && <label>Nome dos arquivos gerados<input className="text-input" required maxLength={200} value={extra} onChange={event => setExtra(event.target.value)}/><span className="muted">Campos: {NAMING_TOKENS.map(token => `{${token}}`).join(' ')}</span></label>}
-    {dialog.type === 'rename' && <label>Subpasta (opcional)<input className="text-input" maxLength={120} value={extra} onChange={event => setExtra(event.target.value)}/></label>}
-    {error && <p className="inline-error" role="alert">{error}</p>}
-    <button className="button primary" disabled={busy || dialog.type === 'transfer' && !target}>{busy ? 'Aguarde…' : dialog.type === 'delete' ? 'Mandar para a Lixeira' : dialog.type === 'project' || dialog.type === 'client' || dialog.type === 'space' ? 'Criar' : dialog.type === 'transfer' ? dialog.copy ? 'Copiar' : 'Mover' : 'Salvar'}</button>
-  </form></Modal>;
+    {toast && <div className="toast" role="status">{toast.text}{toast.undo && <button className="button" onClick={() => { toast.undo?.(); setToast(null); }}>Desfazer</button>}<IconButton icon="close" label="Fechar aviso" onClick={() => setToast(null)}/></div>}
+  </div></Context.Provider>;
 }

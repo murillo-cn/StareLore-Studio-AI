@@ -31,44 +31,73 @@ const browser = await chromium.launch(), page = await browser.newPage({ viewport
 page.setDefaultTimeout(15000);
 page.on('pageerror', error => problems.push(error.message)); page.on('console', entry => { if (entry.type() === 'error') problems.push(entry.text()); });
 const shot = async (name: string) => { if (photos) await page.screenshot({ path: join(photos, `${name}.png`) }); };
-const tab = (name: string) => page.locator('.st-tabs').getByText(name, { exact: true }).click();
-const cards = (total: number) => page.waitForFunction(value => document.querySelectorAll('.st-card:not(.st-working)').length === value, total);
+// As abas fechadas para o fundo continuam montadas; tudo aqui olha só para a que está na frente.
+const front = page.locator('.st-page.on');
+const mode = (name: string) => front.locator('.st-tabs').getByText(name, { exact: true }).click();
+const pin = (name: string) => page.locator('.st-pins').getByRole('button', { name, exact: true }).click();
+const create = async (name: string) => { await front.getByRole('button', { name: 'Criar no projeto' }).click(); await page.getByRole('menuitem', { name, exact: true }).click(); };
+const cards = (total: number) => page.waitForFunction(value => document.querySelectorAll('.st-page.on .st-card:not(.st-working)').length === value, total);
 try {
   await page.goto(base); await page.getByText('Crie o primeiro projeto').waitFor(); await shot('01-vazio');
-  await page.getByRole('button', { name: 'Novo projeto' }).first().click();
-  await page.getByLabel('Nome', { exact: true }).fill('Curta Noir'); await page.getByLabel('Cliente ou categoria').fill('Pessoal'); await page.getByRole('button', { name: 'Criar', exact: true }).click();
-  await page.getByRole('heading', { name: 'Curta Noir' }).waitFor();
-  // Imagem, dois takes
-  await tab('Imagem'); await page.getByLabel('Prompt').fill('Detetive parado na chuva'); await page.getByText('4 créditos').waitFor();
-  await page.getByRole('button', { name: 'Nome da cena' }).click(); await page.getByLabel('Cena', { exact: true }).fill('S01 Detetive'); await page.getByRole('button', { name: 'Pronto' }).click();
-  await page.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '2 takes' }).click(); await page.getByText('8 créditos').waitFor();
-  await page.locator('.st-generate').click(); await page.locator('.st-working .brand-eye').first().waitFor(); await shot('02-gerando'); await cards(2); await shot('02-imagem');
+  await front.getByRole('button', { name: 'Novo projeto' }).first().click();
+  await page.getByLabel('Nome', { exact: true }).fill('Curta Noir'); await page.getByLabel('Cliente ou categoria').fill('Pessoal'); await page.getByRole('button', { name: 'Criar', exact: true }).last().click();
+  await front.getByRole('heading', { name: 'Curta Noir' }).waitFor();
+  // Imagem, dois takes, numa aba própria
+  await create('Imagem'); await front.getByLabel('Prompt').fill('Detetive parado na chuva'); await page.getByText('4 créditos').waitFor();
+  await front.getByRole('button', { name: 'Nome da cena' }).click(); await page.getByLabel('Cena', { exact: true }).fill('S01 Detetive'); await page.getByRole('button', { name: 'Pronto' }).click();
+  await front.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '2 takes' }).click(); await page.getByText('8 créditos').waitFor();
+  await front.locator('.st-generate').click(); await front.locator('.st-working .brand-eye').first().waitFor(); await shot('02-gerando'); await cards(2); await shot('02-imagem');
   assert.equal((await readdir(join(workspace, 'Clientes/Pessoal/Curta Noir/Imagens'))).length, 2);
   // Animar leva a imagem para o Vídeo e troca a rota do modelo
-  await page.locator('.st-card-media').first().click(); await page.getByText('Copiar', { exact: true }).waitFor(); await shot('03-detalhe');
-  await page.locator('.st-info').getByRole('button', { name: 'Animar' }).click(); await page.locator('.st-refs img').waitFor();
-  await page.getByLabel('Prompt').fill('Ele vira o rosto devagar'); await page.locator('.st-look').click(); await shot('04-movimentos'); await page.getByRole('button', { name: 'Dolly zoom' }).click();
-  await page.locator('.st-generate').click(); await cards(1); await shot('05-video');
+  await front.locator('.st-card-media').first().click(); await page.getByText('Copiar', { exact: true }).waitFor(); await shot('03-detalhe');
+  await page.locator('.st-info').getByRole('button', { name: 'Animar' }).click(); await front.locator('.st-refs img').waitFor();
+  await front.getByLabel('Prompt').fill('Ele vira o rosto devagar'); await front.locator('.st-look').click(); await shot('04-movimentos'); await page.getByRole('button', { name: 'Dolly zoom' }).click();
+  await front.locator('.st-generate').click(); await cards(1); await shot('05-video');
   const video = sent.at(-1)!; assert.match(video.url, /image-to-video/); assert.match(String(video.body.prompt), /^Ele vira o rosto devagar\n\nDolly zoom/);
+  assert.equal(await page.locator('.st-tab').count(), 2, 'Imagem e Vídeo em abas separadas');
   // Cinema
-  await tab('Cinema'); await page.getByLabel('Prompt').fill('Carro atravessa a ponte'); await page.locator('.st-look').click(); await page.getByRole('button', { name: 'Noir' }).click();
-  await page.getByRole('button', { name: 'Lente', exact: true }).click(); await page.getByRole('menuitemradio', { name: 'Anamórfica' }).click(); await page.locator('.st-generate').click(); await cards(1); await shot('06-cinema');
+  await mode('Cinema'); await front.getByLabel('Prompt').fill('Carro atravessa a ponte'); await front.locator('.st-look').click(); await page.getByRole('button', { name: 'Noir' }).click();
+  await front.getByRole('button', { name: 'Lente', exact: true }).click(); await page.getByRole('menuitemradio', { name: 'Anamórfica' }).click(); await front.locator('.st-generate').click(); await cards(1); await shot('06-cinema');
   assert.match(sent.at(-1)!.url, /cinema-studio/); assert.match(String(sent.at(-1)!.body.prompt), /Film noir.*Anamorphic/s);
   // Recriar preenche e não gasta
-  const before = sent.length; await page.locator('.st-card').first().hover(); await page.locator('.st-recreate').first().click(); assert.equal(await page.getByLabel('Prompt').inputValue(), 'Carro atravessa a ponte'); assert.equal(sent.length, before);
-  await tab('Galeria'); await cards(4); await shot('07-galeria');
-  // Referência do computador vai para a pasta
-  await page.locator('input[type=file]').first().setInputFiles('public/arte/generos/comedy.jpg'); await cards(5);
-  // Space: enviar, abrir, voltar
-  await page.locator('.st-card').first().locator('.st-more').click(); await page.getByRole('menuitem', { name: 'Enviar ao Space' }).click(); await page.getByText('Enviado ao Space.').waitFor();
-  await tab('Space'); await page.locator('.canvas-node').first().waitFor(); assert.match(page.url(), /\/space\?project=/); await page.waitForTimeout(600); await shot('08-space');
-  await page.getByRole('button', { name: 'Voltar ao Estúdio' }).first().click(); await page.getByRole('heading', { name: 'Curta Noir' }).waitFor();
-  await page.goto(base.concat('/motion?', new URL(page.url()).search.slice(1).replace('projeto', 'project'))); await page.waitForTimeout(1200); await shot('09-motion'); await page.goBack();
-  await page.goto(`${base}/?aba=custos`); await page.getByText('16 créditos').first().waitFor(); await shot('10-gastos');
-  await page.goto(base); await page.locator('.st-project').waitFor(); await shot('11-inicio');
-  await page.setViewportSize({ width: 390, height: 844 }); await page.locator('.st-project').click(); await tab('Cinema'); await page.waitForTimeout(400); await shot('12-celular');
+  const before = sent.length; await front.locator('.st-card').first().hover(); await front.locator('.st-recreate').first().click(); assert.equal(await front.getByLabel('Prompt').inputValue(), 'Carro atravessa a ponte'); assert.equal(sent.length, before);
+  // Projeto: importar, pasta, arrastar, seleção, tags
+  await front.getByRole('button', { name: 'Ver projeto' }).click(); await cards(4); await shot('07-galeria');
+  await front.locator('input[type=file]').first().setInputFiles('public/arte/generos/comedy.jpg'); await cards(5);
+  await create('Nova pasta'); await page.getByLabel('Nome', { exact: true }).fill('Cena 01'); await page.getByRole('button', { name: 'Criar', exact: true }).last().click();
+  await front.locator('.st-folder').waitFor(); await front.locator('.st-card').last().dragTo(front.locator('.st-folder')); await cards(4);
+  await front.locator('.st-card').nth(0).hover(); await front.locator('.st-pickmark').nth(0).click(); await front.locator('.st-pickmark').nth(1).click(); await page.getByText('2 selecionados').waitFor();
+  await page.getByRole('button', { name: 'Tags da seleção' }).click(); await page.getByLabel('Nova tag').fill('noite'); await page.locator('.st-pop').getByRole('button', { name: 'Criar' }).click(); await front.locator('.st-tags').getByText('noite').nth(1).waitFor(); await shot('08-selecao');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Delete'); await cards(2); await page.getByRole('button', { name: 'Desfazer' }).click(); await cards(4); assert.equal(await front.locator('.st-tags').getByText('noite').count(), 2, 'restaurar mantém as tags');
+  await front.getByRole('button', { name: 'Filtros' }).click(); await page.locator('.st-pop').getByRole('button', { name: 'Vídeo', exact: true }).click(); await cards(2); await shot('09-filtros'); await page.getByRole('button', { name: 'Limpar filtros' }).click(); await page.keyboard.press('Escape');
+  await front.locator('.st-folder button').first().click(); await front.getByRole('heading', { name: 'Cena 01' }).waitFor(); await cards(1); await page.locator('.st-nav').getByRole('button', { name: 'Voltar' }).click(); await cards(4);
+  // Biblioteca
+  await front.locator('.st-card').first().hover(); await front.locator('.st-more').nth(1).click(); await page.getByRole('menuitem', { name: 'Biblioteca' }).hover(); await page.getByRole('menuitemradio', { name: 'Personagem' }).click(); await page.getByText('Está na Biblioteca.').waitFor();
+  await pin('Biblioteca'); await cards(1); await front.getByText('Personagens', { exact: true }).last().waitFor(); await shot('10-biblioteca'); await pin('Projetos'); await cards(4);
+  // Space em aba: enviar, editar, voltar e fechar salvando
+  await front.locator('.st-card').last().hover(); await front.locator('.st-card').last().locator('.st-more').click(); await page.getByRole('menuitem', { name: 'Enviar ao Space' }).click(); await page.getByText('Enviado ao Space.').waitFor();
+  await front.locator('.st-space-cover').click(); const frame = front.frameLocator('iframe'); await frame.locator('.canvas-node').first().waitFor(); await page.waitForTimeout(600); await shot('11-space');
+  await frame.getByRole('button', { name: 'Voltar ao Estúdio' }).first().click(); await front.getByRole('heading', { name: 'Curta Noir' }).waitFor(); assert.equal(await page.locator('.st-tab').count(), 3);
+  await create('Motion'); await front.frameLocator('iframe').locator('.app-header').waitFor(); await page.waitForTimeout(900); await shot('12-motion');
+  await page.locator('.st-tab.on .st-tab-close').click(); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 3);
+  // As abas voltam depois de recarregar
+  await page.goto(base); await page.locator('.st-tab').nth(2).waitFor(); await front.locator('.st-card').first().waitFor(); await shot('13-inicio');
+  await page.keyboard.press('Control+k'); await page.getByLabel('Buscar em tudo').fill('detetive'); await page.getByRole('option').nth(1).waitFor(); await shot('14-busca'); await page.keyboard.press('Enter'); await page.locator('.st-detail').waitFor(); await page.keyboard.press('Escape');
+  await pin('Projetos'); await front.locator('.st-project').first().waitFor(); await shot('15-projetos');
+  // Dois projetos abertos ao mesmo tempo, cada um na sua aba; trocar guarda onde cada um estava
+  await front.getByRole('button', { name: 'Novo projeto' }).first().click(); await page.getByLabel('Nome', { exact: true }).fill('Trailer Neon'); await page.getByRole('button', { name: 'Criar', exact: true }).last().click(); await front.getByRole('heading', { name: 'Trailer Neon' }).waitFor();
+  for (const name of ['Curta Noir', 'Trailer Neon']) { await front.locator('.st-side-list').getByRole('button', { name, exact: true }).click({ modifiers: ['Control'] }); await page.locator('.st-tab.on').getByText(name, { exact: true }).waitFor(); }
+  assert.equal(await page.locator('.st-tab').count(), 5); await page.keyboard.press('Alt+4'); await front.getByRole('heading', { name: 'Curta Noir' }).waitFor(); await front.getByRole('button', { name: 'Histórico' }).click();
+  await page.keyboard.press('Alt+5'); await front.getByRole('heading', { name: 'Trailer Neon' }).waitFor(); await page.keyboard.press('Alt+4'); await front.getByText('Tudo, do mais novo ao mais antigo').waitFor(); await shot('15-duas-abas');
+  await page.keyboard.press('Alt+w'); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 4); await page.keyboard.press('Alt+Shift+T'); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 5); await pin('Projetos');
+  for (const [name, file] of [['Todos os Spaces', '16-spaces'], ['Lixeira', '17-lixeira']]) { await front.locator('.st-side').getByRole('button', { name }).click(); await front.getByRole('heading', { name }).waitFor(); await page.waitForTimeout(300); await shot(file); }
+  await pin('Criar'); await front.getByText('Canvas de blocos conectados').waitFor(); await shot('18-criar');
+  // Endereço da versão 1.1 continua valendo
+  await page.goto(`${base}/?aba=custos`); await front.getByText('16 créditos').first().waitFor(); await shot('19-gastos');
+  await page.setViewportSize({ width: 390, height: 844 }); await pin('Projetos'); await front.getByRole('button', { name: 'Abrir Curta Noir' }).click(); await front.getByRole('heading', { name: 'Curta Noir' }).waitFor(); await page.waitForTimeout(400); await shot('20-celular');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'sem rolagem lateral no celular');
+  await create('Cinema'); await front.locator('.st-generate').waitFor(); await page.waitForTimeout(300); await shot('21-celular-criar');
   assert.deepEqual(problems, []);
-  console.log('Estúdio ok: criar, gerar, animar, cinema, recriar, importar, Space, Motion, gastos e celular.');
+  console.log('Estúdio ok: abas, pastas, tags, seleção, Lixeira, Biblioteca, busca, criar, animar, cinema, Space, Motion, gastos e celular.');
 } catch (error) { await shot('erro'); console.error(problems); throw error; }
 finally { await browser.close(); app.server.close(); app.server.closeAllConnections(); await rm(root, { recursive: true, force: true }); }
