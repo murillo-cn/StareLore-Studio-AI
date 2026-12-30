@@ -12,13 +12,29 @@ import { BRANDS, SWATCHES, setTheme, useTheme, type Brand } from '../../lib/them
 type Provider = ModelProvider;
 export type SettingsTab = 'appearance' | 'providers' | 'mcp' | 'general' | 'folder';
 interface State { providers: Record<Provider, { configured: boolean; source: string }> }
-const PROVIDERS: Record<Provider, { use: string; keys: string; placeholder: string }> = {
-  higgsfield: { use: 'Imagem, vídeo e cinema', keys: 'https://console.higgsfield.ai/', placeholder: 'Cole sua API key completa' },
-  magnific: { use: 'Imagem e vídeo, em créditos', keys: 'https://www.magnific.com/api', placeholder: 'Cole sua API key' },
-  vidlab: { use: 'Imagem e vídeo, em dólar', keys: 'https://vidlab.ai/docs', placeholder: 'vidlab_sk_…' },
-  openrouter: { use: 'Motion com IA e outros modelos', keys: 'https://openrouter.ai/settings/keys', placeholder: 'sk-or-v1-…' },
+type Guide = { text: string; link?: { label: string; href: string } }[];
+const PROVIDERS: Record<Provider, { use: string; placeholder: string; guide: Guide }> = {
+  higgsfield: { use: 'Imagem, vídeo e cinema', placeholder: 'key ID:secret', guide: [
+    { text: 'Entre no Console do Higgsfield. É a mesma empresa, mas outro painel.', link: { label: 'Abrir o Console', href: 'https://console.higgsfield.ai/' } },
+    { text: 'Coloque crédito de API. Ele é separado do plano do site.' },
+    { text: 'Crie uma API key e copie as duas partes: key ID e secret.' },
+    { text: 'Cole aqui embaixo as duas juntas, com dois-pontos no meio: key ID:secret.' }] },
+  magnific: { use: 'Imagem e vídeo, em créditos', placeholder: 'Cole sua API key', guide: [
+    { text: 'Confira o plano: a chave precisa ser de Premium, Premium+, Pro, Business ou Enterprise. Chaves avulsas de desenvolvedor não funcionam aqui.' },
+    { text: 'Abra API Keys na sua conta e gere uma chave.', link: { label: 'Abrir API Keys', href: 'https://www.magnific.com/user/organization/api-keys' } },
+    { text: 'Copie e cole aqui embaixo. As gerações usam os créditos do seu plano.' }] },
+  vidlab: { use: 'Imagem e vídeo, em dólar', placeholder: 'vidlab_sk_…', guide: [
+    { text: 'Crie a conta ou entre. É grátis.', link: { label: 'Abrir o VidLab', href: 'https://vidlab.ai/sign-in?mode=up' } },
+    { text: 'No menu Credits, coloque saldo. É pré-pago, em dólar.' },
+    { text: 'No menu API keys, crie uma chave e copie. Ela começa com vidlab_sk_.' },
+    { text: 'Cole aqui embaixo.' }] },
+  openrouter: { use: 'Motion com IA e outros modelos', placeholder: 'sk-or-v1-…', guide: [
+    { text: 'Crie a conta ou entre e coloque crédito, em dólar.', link: { label: 'Abrir Credits', href: 'https://openrouter.ai/settings/credits' } },
+    { text: 'Crie uma chave e copie. Ela começa com sk-or-v1-.', link: { label: 'Abrir API Keys', href: 'https://openrouter.ai/settings/keys' } },
+    { text: 'Cole aqui embaixo.' }] },
 };
 
+function Steps({ guide }: { guide: Guide }) { return <ol className="settings-steps">{guide.map(step => <li key={step.text}><span>{t(step.text)}</span>{step.link && <a className="button" href={step.link.href} target="_blank" rel="noopener noreferrer">{t(step.link.label)}<Icon name="arrow" size={13}/></a>}</li>)}</ol>; }
 function Appearance() {
   const theme = useTheme(), accent = (color: string) => setTheme({ brand: theme.brand, accents: { ...theme.accents, [theme.brand]: color } });
   return <div className="form-stack"><div className="provider-options">{(Object.keys(BRANDS) as Brand[]).map(brand => <button key={brand} className={theme.brand === brand ? 'selected' : ''} aria-pressed={theme.brand === brand} onClick={() => setTheme({ brand, accents: theme.accents })}><i className="settings-dot" style={{ background: theme.accents[brand] }}/><strong>{BRANDS[brand].name}</strong><small>{t(brand === 'estudio' ? 'Padrão, só o nome' : 'Com logo e olho')}</small></button>)}</div>
@@ -38,12 +54,12 @@ function Providers({ initial, onMessage }: { initial: Provider; onMessage: (text
   };
   return <form className="form-stack" onSubmit={event => { event.preventDefault(); if (key.trim()) void save(); }}>
     <div className="provider-options">{PROVIDER_IDS.map(id => <button type="button" className={provider === id ? 'selected' : ''} aria-pressed={provider === id} key={id} onClick={() => { setProvider(id); setKey(''); setTyped(''); onMessage(''); }}><ProviderLogo provider={id}/><strong>{PROVIDER_NAMES[id]}</strong><small>{t(PROVIDERS[id].use)}</small><small className={state?.providers[id].configured ? 'settings-on' : ''}>{state?.providers[id].configured ? balanceText(accounts?.providers.find(item => item.id === id)?.balance) || t('Configurado') : t('Não conectado')}</small></button>)}</div>
+    {configured ? <details className="settings-more"><summary>{t('Trocar a chave: ver o passo a passo')}</summary><Steps guide={info.guide}/></details> : state && <Steps guide={info.guide}/>}
     <label>{t('Chave da API')}<input className="text-input" type="password" autoComplete="off" placeholder={t(info.placeholder)} value={key} onChange={event => setKey(event.target.value)}/></label>
-    {provider === 'magnific' && <p className="credential-help">{t('A chave precisa ser de um plano Premium, Premium+, Pro, Business ou Enterprise. Chaves avulsas de desenvolvedor não funcionam aqui.')}</p>}
     {configured && (account?.error || account?.note) && <p className="credential-help">{account.error ?? account.note}</p>}
     {configured && manual && <div className="settings-balance"><label>{t('Saldo atual em US$')}<input className="text-input" inputMode="decimal" placeholder={balance?.source === 'manual' ? balanceText(balance) : '25,00'} value={typed} onChange={event => setTyped(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void type(); } }}/></label><button type="button" className="button" onClick={() => void type()}>{t(typed.trim() || !balance ? 'Guardar saldo' : 'Apagar saldo')}</button><a href={account?.link} target="_blank" rel="noopener noreferrer">{t('Ver no painel')}<Icon name="arrow" size={13}/></a></div>}
     <div className="credential-note"><Icon name="lock" size={16}/><p>{t('A chave fica salva neste dispositivo e permanece ativa após reiniciar.')}</p></div>
-    <div className="settings-actions"><a href={info.keys} target="_blank" rel="noopener noreferrer">{t('Obter uma chave')}<Icon name="arrow" size={13}/></a>{state?.providers[provider].configured && <button type="button" className="button" onClick={() => void save(true)} disabled={busy}>{t('Desconectar')}</button>}<button className="button primary" disabled={busy || !key.trim()}>{busy ? t('Salvando…') : t('Conectar provedor')}</button></div></form>;
+    <div className="settings-actions">{state?.providers[provider].configured && <button type="button" className="button" onClick={() => void save(true)} disabled={busy}>{t('Desconectar')}</button>}<button className="button primary" disabled={busy || !key.trim()}>{busy ? t('Salvando…') : t('Conectar provedor')}</button></div></form>;
 }
 const PROGRAMS: Record<AssistantId, { install: string; login: string; page: string }> = {
   claude: { install: 'npm install -g @anthropic-ai/claude-code', login: 'claude auth login', page: 'https://code.claude.com/docs/en/setup' },
@@ -52,10 +68,21 @@ const PROGRAMS: Record<AssistantId, { install: string; login: string; page: stri
 function Command({ text }: { text: string }) { const [copied, setCopied] = useState(false); return <button type="button" className="settings-command" title={t('Copiar')} onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}><code>{text}</code><Icon name={copied ? 'check' : 'copy'} size={14}/></button>; }
 function Assistants() {
   const [accounts, setAccounts] = useState<Accounts | null>(null), [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState<AssistantId | null>(null), [error, setError] = useState('');
+  // Depois do clique, confere sozinho até a etapa terminar na outra janela.
+  useEffect(() => {
+    if (!waiting) return; let tries = 0;
+    const before = accounts?.assistants.find(item => item.id === waiting);
+    const timer = setInterval(() => { if (++tries > 100) return setWaiting(null); void api<Accounts>('/studio/accounts?fresh').then(next => { const now = next.assistants.find(item => item.id === waiting); setAccounts(next); if (now?.installed !== before?.installed || now?.loggedIn !== before?.loggedIn) setWaiting(null); }).catch(() => undefined); }, 6000);
+    return () => clearInterval(timer);
+  }, [waiting]);
+  const setup = async (id: AssistantId, step: 'instalar' | 'entrar') => { setError(''); setWaiting(null); try { await api('/studio/accounts/setup', { method: 'POST', body: JSON.stringify({ id, step }) }); setWaiting(id); } catch (cause) { setError(cause instanceof Error ? cause.message : t('Não foi possível abrir.')); } };
   const check = () => { setBusy(true); void api<Accounts>('/studio/accounts?fresh').then(setAccounts).catch(() => undefined).finally(() => setBusy(false)); };
   useEffect(check, []);
   return <><p>{t('O Estúdio usa o programa oficial em que você já entrou neste computador. Não vê sua senha e não guarda o login. Serve para criar motion, gastando o limite do seu plano.')}</p><div className="settings-assistants">{(['claude', 'gpt'] as const).map(id => { const account = accounts?.assistants.find(item => item.id === id), program = PROGRAMS[id]; return <div key={id}><header><ProviderLogo provider={id}/><strong>{id === 'claude' ? 'Claude' : 'GPT'}</strong><small className={account?.loggedIn ? 'settings-on' : ''}>{assistantState(account)}</small></header>
-    {account?.loggedIn ? <Limits account={account}/> : account && <>{!account.installed && <><span>{t('1. Instale, no terminal:')}</span><Command text={program.install}/></>}<span>{t(account.installed ? 'Entre na conta, no terminal:' : '2. Entre na conta:')}</span><Command text={program.login}/><a href={program.page} target="_blank" rel="noopener noreferrer">{t('Ajuda para instalar')}<Icon name="arrow" size={12}/></a></>}</div>; })}</div><button className="button" disabled={busy} onClick={check}>{busy ? t('Verificando…') : t('Verificar de novo')}</button></>;
+    {account?.loggedIn ? <Limits account={account}/> : account && <><ol className="settings-steps"><li className={account.installed ? 'done' : ''}><span>{t(account.installed ? 'Programa instalado.' : 'Instale o programa oficial. Abre uma janela do terminal; espere aparecer "Pronto".')}</span>{!account.installed && <button className="button primary" onClick={() => void setup(id, 'instalar')}>{t('Instalar')}</button>}</li><li><span>{t(id === 'claude' ? 'Entre com a sua conta Claude. Abre o navegador para você confirmar.' : 'Entre com a sua conta ChatGPT. Abre o navegador para você confirmar.')}</span><button className={`button ${account.installed ? 'primary' : ''}`} disabled={!account.installed} onClick={() => void setup(id, 'entrar')}>{t('Entrar')}</button></li></ol>
+      {waiting === id && <small role="status">{t('Continue na janela que abriu. Esta tela atualiza sozinha.')}</small>}
+      <details className="settings-more"><summary>{t('Fazer pelo terminal')}</summary>{!account.installed && <Command text={program.install}/>}<Command text={program.login}/><a href={program.page} target="_blank" rel="noopener noreferrer">{t('Ajuda para instalar')}<Icon name="arrow" size={12}/></a></details></>}</div>; })}</div>{error && <p className="inline-error" role="alert">{error}</p>}<button className="button" disabled={busy} onClick={check}>{busy ? t('Verificando…') : t('Verificar de novo')}</button></>;
 }
 function Connection() {
   const [config, setConfig] = useState(''), [copied, setCopied] = useState(false);

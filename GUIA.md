@@ -8,7 +8,7 @@
    git clone https://github.com/murillo-cn/StareLore-Studio-AI.git StareLoreStudio
    ```
 3. Abra `Iniciar.bat` (Windows) ou `Iniciar.command` (Mac). A primeira vez demora mais.
-4. Na engrenagem, em **Chaves de IA**, cole a chave de pelo menos um provedor: Higgsfield, Magnific, VidLab ou OpenRouter. No Higgsfield, o saldo da API é separado do plano do site.
+4. Na engrenagem, em **Chaves de IA**, cole a chave de pelo menos um provedor: Higgsfield, Magnific, VidLab ou OpenRouter. A própria tela mostra o passo a passo de cada um, com o link da página certa. No Higgsfield, o saldo da API é separado do plano do site.
 
 Depois disso é só abrir o Iniciar. Ele busca a versão nova sozinho; não precisa baixar de novo.
 
@@ -96,7 +96,7 @@ O ícone da **carteira**, no alto à direita, abre ao passar o mouse: saldo de c
 
 ## Claude e GPT no Motion
 
-Em **Motion › Criar com IA**, escolha quem escreve: Claude, GPT ou um modelo do OpenRouter. Claude e GPT gastam o limite do seu plano, não a chave. Precisa do programa oficial instalado e com login feito neste computador (`claude auth login` ou `codex login`). O Estúdio não vê a senha nem guarda o login.
+Em **Motion › Criar com IA**, escolha quem escreve: Claude, GPT ou um modelo do OpenRouter. Claude e GPT gastam o limite do seu plano, não a chave. Para conectar, em Configurações › **Claude e GPT**, clique em **Instalar** e depois em **Entrar**: abre uma janela do terminal com o programa oficial, e o login é confirmado no navegador. O Estúdio não vê a senha nem guarda o login.
 
 ## Usar com o Claude
 

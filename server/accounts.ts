@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
-import { PROVIDER_IDS, type ModelProvider } from '../shared/modelCatalog.js';
+import { ASSISTANT_IDS, PROVIDER_IDS, type ModelProvider } from '../shared/modelCatalog.js';
 import type { Accounts as AccountList, Balance, ProviderAccount } from '../shared/studio.js';
 import type { Assistants } from './assistants.js';
 import { providerSchema } from './credentials.js';
@@ -14,6 +14,7 @@ const record = (value: unknown): Json => value && typeof value === 'object' && !
 const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const LINKS: Record<ModelProvider, string> = { higgsfield: 'https://console.higgsfield.ai/', magnific: 'https://www.magnific.com/', vidlab: 'https://vidlab.ai/', openrouter: 'https://openrouter.ai/settings/credits' };
 const savedSchema = z.partialRecord(providerSchema, z.object({ amount: z.number().min(0), at: z.string() }));
+const setupRequest = z.object({ id: z.enum(ASSISTANT_IDS), step: z.enum(['instalar', 'entrar']) });
 export const typedBalance = z.object({ provider: z.enum(['higgsfield', 'openrouter']), amount: z.number().finite().min(0).max(1_000_000).nullable() });
 
 /** Quanto resta em cada conta. Higgsfield não informa saldo pela API: lá vale o que a pessoa digitou, menos o gasto daqui. */
@@ -60,5 +61,6 @@ export class Accounts {
     const checkedAt = new Date(this.cache.at).toISOString(), [providers, assistants] = await Promise.all([this.cache.list, this.assistants.accounts(fresh)]);
     return { providers, assistants, checkedAt };
   }
+  async setup(input: unknown) { const { id, step } = setupRequest.parse(input); await this.assistants.setup(id, step); }
   forget() { this.cache = undefined; }
 }

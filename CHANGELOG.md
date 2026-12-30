@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.5.0 (2026-12-30)
+
+- Conectar ficou guiado: passo a passo de cada provedor com o link da página certa, e botões Instalar e Entrar para Claude e GPT
+
 ## 1.4.0 (2026-12-30)
 
 - Magnific e VidLab como provedores, preço e saldo de cada um antes de gerar, troca de provedor em um clique, painel de saldos e limites, e Motion com Claude ou GPT pelo login

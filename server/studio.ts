@@ -47,6 +47,7 @@ export function createStudioRoutes({ store, library, generation, providers, acco
     if (path === '/costs' && method === 'GET') return ok({ rows: await library.costs() });
     if (path === '/estimate' && method === 'POST') return ok({ cost: await providers.estimate(generationSchema.parse(await readJson(request))) });
     if (path === '/accounts' && method === 'GET') return ok(await accounts.list(url.searchParams.has('fresh')));
+    if (path === '/accounts/setup' && method === 'POST') { await accounts.setup(await readJson(request)); return ok({ opened: true }); }
     if (path === '/accounts/balance' && method === 'PUT') { await accounts.type(await readJson(request)); return ok(await accounts.list()); }
     if (path === '/open-folder' && method === 'POST') { const input = z.object({ projectId: z.string().optional(), trash: z.boolean().optional() }).parse(await readJson(request)); const trash = join(store.directory, 'Lixeira'); if (input.trash) await mkdir(trash, { recursive: true }); openFolder(input.trash ? trash : input.projectId ? store.project(input.projectId).path : store.directory); return ok({ ok: true }); }
     if (path === '/workspace' && method === 'PUT') {

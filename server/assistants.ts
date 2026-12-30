@@ -6,6 +6,7 @@ import { delimiter, isAbsolute, join } from 'node:path';
 import { ASSISTANT_IDS, ASSISTANT_NAMES, type AssistantId } from '../shared/modelCatalog.js';
 import type { AssistantAccount, UsageLimit } from '../shared/studio.js';
 import { HttpError } from './errors.js';
+import { openTerminal, setupScript, type SetupStep } from './terminal.js';
 
 // O Estúdio chama o programa oficial que a pessoa já instalou e em que já entrou. Ele nunca lê, copia ou guarda o login.
 type Json = Record<string, unknown>;
@@ -17,7 +18,14 @@ const windows = process.platform === 'win32';
 
 export class Assistants {
   private cache = new Map<AssistantId, { at: number; account: Promise<AssistantAccount> }>();
-  constructor(private environment: NodeJS.ProcessEnv = process.env) {}
+  constructor(private environment: NodeJS.ProcessEnv = process.env, private terminal: (script: string) => Promise<void> = openTerminal) {}
+
+  /** Abre o instalador ou o login oficial numa janela do terminal. */
+  async setup(id: AssistantId, step: SetupStep) {
+    const program = this.find(id);
+    if (step === 'entrar' && !program) throw new HttpError(409, `Instale o ${ASSISTANT_NAMES[id]} primeiro.`, 'assistant_missing');
+    await this.terminal(setupScript(process.platform, id, step, program ?? '')); this.cache.delete(id);
+  }
 
   private find(id: AssistantId): string | null {
     const { file, override } = PROGRAMS[id], chosen = this.environment[override];
@@ -25,7 +33,7 @@ export class Assistants {
     if (chosen !== undefined) return isAbsolute(chosen) && works(chosen) ? chosen : null;
     const home = homedir(), path = this.environment.PATH ?? this.environment.Path ?? '';
     // Aberto com dois cliques, o iniciador nem sempre herda o PATH do terminal.
-    const folders = [...path.split(delimiter), join(home, '.local', 'bin'), join(home, '.claude', 'local'), ...(windows ? [join(this.environment.APPDATA ?? join(home, 'AppData', 'Roaming'), 'npm')] : ['/opt/homebrew/bin', '/usr/local/bin', join(home, '.npm-global', 'bin')])];
+    const folders = [...path.split(delimiter), join(home, '.local', 'bin'), join(home, '.claude', 'local'), ...(windows ? [join(this.environment.APPDATA ?? join(home, 'AppData', 'Roaming'), 'npm'), join(this.environment.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'Programs', 'OpenAI', 'Codex', 'bin')] : ['/opt/homebrew/bin', '/usr/local/bin', join(home, '.npm-global', 'bin')])];
     for (const folder of folders) if (isAbsolute(folder)) for (const extension of windows ? ['.exe', '.cmd'] : ['']) { const candidate = join(folder, file + extension); if (works(candidate)) return candidate; }
     return null;
   }
