@@ -19,6 +19,7 @@ App local (Vite + React + Node). Fale com o usuário em português, direto e cur
 ## Mapa
 
 - `shared/studio.ts`: tipos e nomes de arquivo. `server/workspace.ts`: pastas. `server/library.ts`: arquivos, versões, gastos. `server/studio.ts`: rotas. `server/mcp.ts`: ferramentas `studio_*`.
+- Provedores: ids em `shared/modelCatalog.ts`; `server/providers.ts` (preço, envio, consulta), `server/magnific.ts`, `server/vidlab.ts`, `server/accounts.ts` (saldos), `server/assistants.ts` (Claude e GPT só pelo programa oficial instalado: nunca ler token nem mexer no login). Créditos de provedores diferentes nunca se somam.
 - `src/features/studio/`: interface. `Studio.tsx` (barra, abas, ações), `tabs.ts` (endereços e estado das abas), `context.ts` (o que as telas compartilham), `Pages.tsx` (telas), `Files.tsx` (cartões, filtros, seleção), `Composer.tsx` (criar). Space e Motion (`src/App.tsx`) abrem em iframe e salvam antes de a aba fechar.
 - Duas marcas no mesmo programa (`src/lib/theme.ts`): **Estúdio IA** (padrão, só o nome, `#D1FE17`) e **StareLore Studio** (logo e olho, `#FF1F5A`). O usuário troca a marca e a cor: nunca escreva a cor fixa, use `--accent` (fundo), `--on-accent` (texto em cima) e `--accent-text` (cor como texto). Confira telas novas nas duas.
 - Visual: fundo `#0A0A0B`, uma única ação em destaque por área, cor chapada e raio de 10px. Títulos em Archivo condensada, caixa alta (`.brand-title`). Logo e olho em `src/components/Brand.tsx`; `Eye` é o indicador de espera (anel no Estúdio IA). Referência: starelore.vercel.app.

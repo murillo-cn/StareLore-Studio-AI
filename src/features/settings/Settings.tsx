@@ -3,14 +3,20 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Modal } from '../../components/ui';
 import { api } from '../../lib/api';
 import { t } from '../../lib/i18n';
+import { PROVIDER_IDS, PROVIDER_NAMES, type AssistantId, type ModelProvider } from '../../../shared/modelCatalog';
+import type { Accounts } from '../../../shared/studio';
+import { ProviderLogo } from '../../components/ProviderLogo';
+import { Limits, assistantState, balanceText } from '../studio/Accounts';
 import { BRANDS, SWATCHES, setTheme, useTheme, type Brand } from '../../lib/theme';
 
-type Provider = 'openrouter' | 'higgsfield';
+type Provider = ModelProvider;
 export type SettingsTab = 'appearance' | 'providers' | 'mcp' | 'general' | 'folder';
 interface State { providers: Record<Provider, { configured: boolean; source: string }> }
-const PROVIDERS: Record<Provider, { name: string; logo: string; use: string; keys: string; placeholder: string }> = {
-  higgsfield: { name: 'Higgsfield', logo: '/assets/providers/higgsfield.svg', use: 'Imagem, vídeo e cinema', keys: 'https://console.higgsfield.ai/', placeholder: 'Cole sua API key completa' },
-  openrouter: { name: 'OpenRouter', logo: '/assets/openrouter.svg', use: 'Motion com IA e outros modelos', keys: 'https://openrouter.ai/settings/keys', placeholder: 'sk-or-v1-…' },
+const PROVIDERS: Record<Provider, { use: string; keys: string; placeholder: string }> = {
+  higgsfield: { use: 'Imagem, vídeo e cinema', keys: 'https://console.higgsfield.ai/', placeholder: 'Cole sua API key completa' },
+  magnific: { use: 'Imagem e vídeo, em créditos', keys: 'https://www.magnific.com/api', placeholder: 'Cole sua API key' },
+  vidlab: { use: 'Imagem e vídeo, em dólar', keys: 'https://vidlab.ai/docs', placeholder: 'vidlab_sk_…' },
+  openrouter: { use: 'Motion com IA e outros modelos', keys: 'https://openrouter.ai/settings/keys', placeholder: 'sk-or-v1-…' },
 };
 
 function Appearance() {
@@ -20,7 +26,10 @@ function Appearance() {
     {theme.accent.toUpperCase() !== BRANDS[theme.brand].accent && <button className="button settings-reset" onClick={() => accent(BRANDS[theme.brand].accent)}>{t('Voltar à cor original')}</button>}</div>;
 }
 function Providers({ initial, onMessage }: { initial: Provider; onMessage: (text: string) => void }) {
-  const [provider, setProvider] = useState(initial), [key, setKey] = useState(''), [state, setState] = useState<State | null>(null), [busy, setBusy] = useState(false), info = PROVIDERS[provider];
+  const [provider, setProvider] = useState(initial), [key, setKey] = useState(''), [state, setState] = useState<State | null>(null), [busy, setBusy] = useState(false), [accounts, setAccounts] = useState<Accounts | null>(null), [typed, setTyped] = useState(''), info = PROVIDERS[provider], account = accounts?.providers.find(item => item.id === provider);
+  const configured = state?.providers[provider].configured, balance = account?.balance, manual = provider === 'higgsfield' || provider === 'openrouter' && (!balance || balance.source === 'manual');
+  useEffect(() => { let alive = true; void api<Accounts>('/studio/accounts?fresh').then(result => alive && setAccounts(result)).catch(() => undefined); return () => { alive = false; }; }, [state]);
+  const type = async () => { const amount = typed.trim() ? Number(typed.replace(/\./g, typed.includes(',') ? '' : '.').replace(',', '.')) : null; if (amount !== null && !(amount >= 0)) return onMessage(t('Digite um valor em dólares.')); try { setAccounts(await api<Accounts>('/studio/accounts/balance', { method: 'PUT', body: JSON.stringify({ provider, amount }) })); setTyped(''); onMessage(t('Saldo guardado. Desconto cada geração feita aqui.')); } catch (error) { onMessage(error instanceof Error ? error.message : t('Não foi possível salvar.')); } };
   useEffect(() => { api<State>('/settings').then(setState).catch(() => onMessage(t('Runtime local indisponível. Inicie com npm run dev.'))); }, [onMessage]);
   const save = async (clear = false) => {
     setBusy(true); onMessage('');
@@ -28,21 +37,36 @@ function Providers({ initial, onMessage }: { initial: Provider; onMessage: (text
     catch (error) { onMessage(error instanceof Error ? error.message : t('Não foi possível salvar.')); } finally { setBusy(false); }
   };
   return <form className="form-stack" onSubmit={event => { event.preventDefault(); if (key.trim()) void save(); }}>
-    <div className="provider-options">{(Object.keys(PROVIDERS) as Provider[]).map(id => <button type="button" className={provider === id ? 'selected' : ''} aria-pressed={provider === id} key={id} onClick={() => { setProvider(id); setKey(''); onMessage(''); }}><img src={PROVIDERS[id].logo} alt=""/><strong>{PROVIDERS[id].name}</strong><small>{t(PROVIDERS[id].use)}</small><small className={state?.providers[id].configured ? 'settings-on' : ''}>{state?.providers[id].configured ? t('Configurado') : t('Não conectado')}</small></button>)}</div>
+    <div className="provider-options">{PROVIDER_IDS.map(id => <button type="button" className={provider === id ? 'selected' : ''} aria-pressed={provider === id} key={id} onClick={() => { setProvider(id); setKey(''); setTyped(''); onMessage(''); }}><ProviderLogo provider={id}/><strong>{PROVIDER_NAMES[id]}</strong><small>{t(PROVIDERS[id].use)}</small><small className={state?.providers[id].configured ? 'settings-on' : ''}>{state?.providers[id].configured ? balanceText(accounts?.providers.find(item => item.id === id)?.balance) || t('Configurado') : t('Não conectado')}</small></button>)}</div>
     <label>{t('Chave da API')}<input className="text-input" type="password" autoComplete="off" placeholder={t(info.placeholder)} value={key} onChange={event => setKey(event.target.value)}/></label>
+    {provider === 'magnific' && <p className="credential-help">{t('A chave precisa ser de um plano Premium, Premium+, Pro, Business ou Enterprise. Chaves avulsas de desenvolvedor não funcionam aqui.')}</p>}
+    {configured && (account?.error || account?.note) && <p className="credential-help">{account.error ?? account.note}</p>}
+    {configured && manual && <div className="settings-balance"><label>{t('Saldo atual em US$')}<input className="text-input" inputMode="decimal" placeholder={balance?.source === 'manual' ? balanceText(balance) : '25,00'} value={typed} onChange={event => setTyped(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void type(); } }}/></label><button type="button" className="button" onClick={() => void type()}>{t(typed.trim() || !balance ? 'Guardar saldo' : 'Apagar saldo')}</button><a href={account?.link} target="_blank" rel="noopener noreferrer">{t('Ver no painel')}<Icon name="arrow" size={13}/></a></div>}
     <div className="credential-note"><Icon name="lock" size={16}/><p>{t('A chave fica salva neste dispositivo e permanece ativa após reiniciar.')}</p></div>
     <div className="settings-actions"><a href={info.keys} target="_blank" rel="noopener noreferrer">{t('Obter uma chave')}<Icon name="arrow" size={13}/></a>{state?.providers[provider].configured && <button type="button" className="button" onClick={() => void save(true)} disabled={busy}>{t('Desconectar')}</button>}<button className="button primary" disabled={busy || !key.trim()}>{busy ? t('Salvando…') : t('Conectar provedor')}</button></div></form>;
+}
+const PROGRAMS: Record<AssistantId, { install: string; login: string; page: string }> = {
+  claude: { install: 'npm install -g @anthropic-ai/claude-code', login: 'claude auth login', page: 'https://code.claude.com/docs/en/setup' },
+  gpt: { install: 'npm install -g @openai/codex', login: 'codex login', page: 'https://github.com/openai/codex' },
+};
+function Command({ text }: { text: string }) { const [copied, setCopied] = useState(false); return <button type="button" className="settings-command" title={t('Copiar')} onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}><code>{text}</code><Icon name={copied ? 'check' : 'copy'} size={14}/></button>; }
+function Assistants() {
+  const [accounts, setAccounts] = useState<Accounts | null>(null), [busy, setBusy] = useState(false);
+  const check = () => { setBusy(true); void api<Accounts>('/studio/accounts?fresh').then(setAccounts).catch(() => undefined).finally(() => setBusy(false)); };
+  useEffect(check, []);
+  return <><p>{t('O Estúdio usa o programa oficial em que você já entrou neste computador. Não vê sua senha e não guarda o login. Serve para criar motion, gastando o limite do seu plano.')}</p><div className="settings-assistants">{(['claude', 'gpt'] as const).map(id => { const account = accounts?.assistants.find(item => item.id === id), program = PROGRAMS[id]; return <div key={id}><header><ProviderLogo provider={id}/><strong>{id === 'claude' ? 'Claude' : 'GPT'}</strong><small className={account?.loggedIn ? 'settings-on' : ''}>{assistantState(account)}</small></header>
+    {account?.loggedIn ? <Limits account={account}/> : account && <>{!account.installed && <><span>{t('1. Instale, no terminal:')}</span><Command text={program.install}/></>}<span>{t(account.installed ? 'Entre na conta, no terminal:' : '2. Entre na conta:')}</span><Command text={program.login}/><a href={program.page} target="_blank" rel="noopener noreferrer">{t('Ajuda para instalar')}<Icon name="arrow" size={12}/></a></>}</div>; })}</div><button className="button" disabled={busy} onClick={check}>{busy ? t('Verificando…') : t('Verificar de novo')}</button></>;
 }
 function Connection() {
   const [config, setConfig] = useState(''), [copied, setCopied] = useState(false);
   useEffect(() => { api('/mcp/config').then(value => setConfig(JSON.stringify(value, null, 2))).catch(() => undefined); }, []);
-  return <div className="mcp-content"><p>{t('O Claude opera o Estúdio com a sua própria conta: cria projetos, estima, gera e organiza. Não precisa de chave.')}</p><p>{t('No Claude Code, abra a pasta do programa: já vem conectado. Em outro aplicativo, cole a configuração abaixo.')}</p><pre tabIndex={0} aria-label={t('Configuração MCP')}>{config}</pre><button className="button" disabled={!config} onClick={async () => { await navigator.clipboard.writeText(config); setCopied(true); }}><Icon name={copied ? 'check' : 'copy'} size={15}/>{copied ? t('Copiado') : t('Copiar configuração')}</button></div>;
+  return <div className="mcp-content"><Assistants/><h3>{t('Claude operando o Estúdio')}</h3><p>{t('O Claude opera o Estúdio com a sua própria conta: cria projetos, estima, gera e organiza. Não precisa de chave.')}</p><p>{t('No Claude Code, abra a pasta do programa: já vem conectado. Em outro aplicativo, cole a configuração abaixo.')}</p><pre tabIndex={0} aria-label={t('Configuração MCP')}>{config}</pre><button className="button" disabled={!config} onClick={async () => { await navigator.clipboard.writeText(config); setCopied(true); }}><Icon name={copied ? 'check' : 'copy'} size={15}/>{copied ? t('Copiado') : t('Copiar configuração')}</button></div>;
 }
 /** `general` e `folder` só existem no Estúdio; o Space e o Motion usam as outras. */
 export function Settings({ open, onClose, initialTab = 'providers', initialProvider = 'openrouter', general, folder }: { open: boolean; onClose: () => void; initialTab?: SettingsTab; initialProvider?: Provider; general?: ReactNode; folder?: ReactNode }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab), [message, setMessage] = useState('');
   useEffect(() => { if (open) { setTab(initialTab); setMessage(''); } }, [open, initialTab]);
-  const tabs: { id: SettingsTab; label: string; icon: IconName }[] = [{ id: 'appearance', label: t('Aparência'), icon: 'sliders' }, { id: 'providers', label: t('Chaves de IA'), icon: 'link' }, { id: 'mcp', label: 'Claude', icon: 'mcp' }, ...(general ? [{ id: 'general' as const, label: t('Avisos e abas'), icon: 'bell' as const }] : []), ...(folder ? [{ id: 'folder' as const, label: t('Pasta'), icon: 'folder' as const }] : [])];
+  const tabs: { id: SettingsTab; label: string; icon: IconName }[] = [{ id: 'appearance', label: t('Aparência'), icon: 'sliders' }, { id: 'providers', label: t('Chaves de IA'), icon: 'link' }, { id: 'mcp', label: t('Claude e GPT'), icon: 'mcp' }, ...(general ? [{ id: 'general' as const, label: t('Avisos e abas'), icon: 'bell' as const }] : []), ...(folder ? [{ id: 'folder' as const, label: t('Pasta'), icon: 'folder' as const }] : [])];
   return <Modal open={open} onOpenChange={next => !next && onClose()} title={t('Configurações')} wide><nav className="settings-tabs" aria-label={t('Configurações')}>{tabs.map(item => <button key={item.id} className={tab === item.id ? 'active' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => { setTab(item.id); setMessage(''); }}><Icon name={item.icon} size={16}/>{item.label}</button>)}</nav>
     {tab === 'appearance' ? <Appearance/> : tab === 'providers' ? <Providers initial={initialProvider} onMessage={setMessage}/> : tab === 'mcp' ? <Connection/> : tab === 'general' ? general : folder}
     {message && <p className="settings-message" role="status">{message}</p>}</Modal>;

@@ -84,7 +84,7 @@ test('default HTTP runtime persists private credentials across clean process res
     await running.stop();running=await start();
     const status=await(await fetch(`${running.base}/api/settings`)).text();
     assert.equal(status.includes('fake-private-http'),false);
-    assert.deepEqual(JSON.parse(status).providers,{openrouter:{configured:true,source:'stored'},higgsfield:{configured:true,source:'stored'}});
+    assert.deepEqual(JSON.parse(status).providers,{openrouter:{configured:true,source:'stored'},higgsfield:{configured:true,source:'stored'},magnific:{configured:false,source:'none'},vidlab:{configured:false,source:'none'}});
     assert.deepEqual(JSON.parse(status).credentialStorage,{persistent:true,available:true});
     const cleared=await fetch(`${running.base}/api/settings`,{method:'POST',headers,body:JSON.stringify({provider:'higgsfield',clear:true})});
     assert.equal(cleared.status,200);await running.stop();running=await start();

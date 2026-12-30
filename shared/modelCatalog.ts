@@ -1,4 +1,11 @@
-export type ModelProvider = 'openrouter' | 'higgsfield';
+/** Provedores que geram imagem e vídeo com chave de API. */
+export const PROVIDER_IDS = ['higgsfield', 'magnific', 'vidlab', 'openrouter'] as const;
+export type ModelProvider = typeof PROVIDER_IDS[number];
+export const PROVIDER_NAMES: Record<ModelProvider, string> = { higgsfield: 'Higgsfield', magnific: 'Magnific', vidlab: 'VidLab', openrouter: 'OpenRouter' };
+/** Assistentes que usam o login já feito no computador, sem chave. */
+export const ASSISTANT_IDS = ['claude', 'gpt'] as const;
+export type AssistantId = typeof ASSISTANT_IDS[number];
+export const ASSISTANT_NAMES: Record<AssistantId, string> = { claude: 'Claude', gpt: 'GPT' };
 export type CatalogModel = {
   id: string; name: string; provider: ModelProvider; kind: string;
   canonicalId?: string; supported?: boolean; unavailableReason?: string;
@@ -56,8 +63,11 @@ export function modelSettings(model: CatalogModel, current: { aspectRatio: strin
 export function canonicalModelKey(model: Pick<CatalogModel, 'id' | 'name' | 'kind' | 'canonicalId'>): string {
   const name = model.canonicalId || model.name;
   const normalized = name.toLowerCase()
-    .replace(/^(?:openai|google|bytedance(?: seed)?|black forest labs|bfl|higgsfield(?: ai)?|recraft|kling(?: ai)?|kwaivgi|runway|luma|qwen|alibaba(?: cloud)?|xai|spacexai|minimax|pixverse|lightricks|ideogram|krea|sourceful|microsoft(?: ai)?|meta|inclusionai)\s*:\s*/i, '')
-    .replace(/^grok imagine image\b/i, 'grok image')
+    .replace(/^(?:openai|google|bytedance(?: seed)?|black forest labs|bfl|higgsfield(?: ai)?|recraft|kling(?: ai)?|kwaivgi|runway|luma|qwen|alibaba(?: cloud)?|xai|spacexs?ai|spacexsi|minimax|pixverse|lightricks|ideogram|krea|sourceful|microsoft(?: ai)?|meta|inclusionai)\s*:\s*/i, '')
+    .replace(/^grok imagine image\b/i, 'grok image').replace(/^h3\b/, 'minimax h3')
+    .replace(/\s*\(gemini[^)]*\)/, '')
+    // 3 e 3.0 são a mesma versão; 3.1 não.
+    .replace(/(\d)\.0\b/g, '$1')
     .replace(/\s*\(?\b(?:text[ -]to[ -](?:image|video)|image[ -]to[ -](?:image|video))\)?$/i, '')
     .replace(/[^a-z0-9]/g, '');
   return `${model.kind}:${normalized || model.id.toLowerCase()}`;
@@ -89,4 +99,14 @@ export function modelDisplayName(id: string): string {
   const segments = parts.length > 1 ? parts.slice(1) : parts;
   const model = segments.filter(part => !/^(text-to-image|text-to-video|image-to-image|image-to-video|video-to-video|edit|upscale|inpaint|outpaint)$/.test(part)).join(' ') || id;
   return model.replace(/[-_]/g, ' ').replace(/\b\w+/g, word => /^(gpt|flux|ai|xl|hd|sd)$/i.test(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1));
+}
+
+const FALLBACKS: Record<string, string[]> = { image: ['Nano Banana 3', 'Seedream 5.5', 'Seedream 4.5'], video: ['Seedance 2.5', 'Seedance 2.0', 'Kling 3.0'] };
+/** O mesmo modelo em outro provedor. Se ele não o tiver, um equivalente conhecido. */
+export function modelOn(models: CatalogModel[], provider: ModelProvider, kind: string, current: CatalogModel | undefined, references: number): { model: CatalogModel; same: boolean } | undefined {
+  const usable = groupModels(models.filter(model => model.provider === provider && model.kind === kind), undefined, references > 0)
+    .filter(({ model }) => model.supported !== false && (references ? model.capabilities?.referenceFields?.length !== 0 : !(model.capabilities?.requiredInputs ?? []).some(input => model.capabilities?.referenceFields?.includes(input))));
+  const keys = [...(current ? [canonicalModelKey(current)] : []), ...FALLBACKS[kind].map(name => canonicalModelKey({ id: '', name, kind }))];
+  for (const [index, key] of keys.entries()) { const found = usable.find(group => group.key === key); if (found) return { model: found.model, same: !!current && index === 0 }; }
+  return usable[0] && { model: usable[0].model, same: false };
 }

@@ -8,7 +8,7 @@
    git clone https://github.com/murillo-cn/StareLore-Studio-AI.git StareLoreStudio
    ```
 3. Abra `Iniciar.bat` (Windows) ou `Iniciar.command` (Mac). A primeira vez demora mais.
-4. Na engrenagem, em **Chaves de IA**, cole a chave da API do Higgsfield. O saldo da API é separado do plano do site.
+4. Na engrenagem, em **Chaves de IA**, cole a chave de pelo menos um provedor: Higgsfield, Magnific, VidLab ou OpenRouter. No Higgsfield, o saldo da API é separado do plano do site.
 
 Depois disso é só abrir o Iniciar. Ele busca a versão nova sozinho; não precisa baixar de novo.
 
@@ -70,20 +70,37 @@ Quem já usava a pasta `StareLore Studio` continua nela.
 - **Nome da cena:** o mesmo nome vira v01, v02, v03. Ex.: `S03 Carro na chuva`.
 - **Recriar** preenche prompt, modelo e referências do original. Só gasta quando você clica em Gerar.
 - **Referência** aceita arquivo do PC, imagem colada ou de outro projeto.
-- **Gastos** soma por cliente, projeto, cena e modelo. No Higgsfield é a estimativa da API; a cobrança oficial é a do painel deles.
+- **Gastos** soma por cliente, projeto, cena, provedor e modelo. Crédito de um provedor nunca é somado ao de outro. A cobrança oficial é a do painel de cada um.
 
 ## Configurações
 
 Tudo na engrenagem, no canto direito.
 
 - **Aparência:** Estúdio IA (padrão, só o nome) ou StareLore Studio (com logo). Cada uma guarda a sua cor.
-- **Chaves de IA:** Higgsfield para imagem, vídeo e cinema. OpenRouter é opcional, para Motion com IA e outros modelos.
-- **Claude:** conexão para o Claude operar o Estúdio com a sua conta.
+- **Chaves de IA:** Higgsfield, Magnific, VidLab e OpenRouter. Troque ou desconecte quando quiser.
+- **Claude e GPT:** login para criar motion, limites do plano e a conexão para o Claude operar o Estúdio.
 - **Avisos, abas e atalhos** e **Pasta de trabalho**.
+
+## Provedores, preço e saldo
+
+Na barra de criar, o botão do provedor mostra **quem vai cobrar e quanto há na conta**. Clique para comparar o preço do mesmo modelo em cada um e trocar. Se o saldo não cobre, ele fica amarelo.
+
+| Provedor | Preço antes de gerar | Saldo |
+| --- | --- | --- |
+| Magnific | Exato, em créditos | Real. A chave precisa ser de plano Premium, Premium+, Pro, Business ou Enterprise |
+| VidLab | Exato, em dólar | Real |
+| Higgsfield | Estimativa da própria API (≈) | Você digita em Chaves de IA e o Estúdio desconta o que gerar aqui |
+| OpenRouter | Tabela de preços (≈); o valor final entra em Gastos | Real se a chave tiver limite ou for de administrador; senão, digitado |
+
+O ícone da **carteira**, no alto à direita, abre ao passar o mouse: saldo de cada provedor, qual está em uso e os limites do Claude e do GPT.
+
+## Claude e GPT no Motion
+
+Em **Motion › Criar com IA**, escolha quem escreve: Claude, GPT ou um modelo do OpenRouter. Claude e GPT gastam o limite do seu plano, não a chave. Precisa do programa oficial instalado e com login feito neste computador (`claude auth login` ou `codex login`). O Estúdio não vê a senha nem guarda o login.
 
 ## Usar com o Claude
 
-Com o Estúdio aberto, abra o Claude Code na pasta do programa: a conexão já está no `.mcp.json`. Para outro aplicativo, copie a configuração em Configurações › **Claude**.
+Com o Estúdio aberto, abra o Claude Code na pasta do programa: a conexão já está no `.mcp.json`. Para outro aplicativo, copie a configuração em Configurações › **Claude e GPT**.
 
 Exemplo: "Crie o projeto Trailer no cliente Fulano, me diga o preço de 2 takes da cena S01 e espere meu ok."
 

@@ -13,7 +13,8 @@ Produção de imagem e vídeo com IA no seu computador. Cada projeto é uma past
 | `src/features/studio/` | Interface do Estúdio (abas, projetos, criação) |
 | `src/features/canvas/`, `motion/` | Space e Motion |
 | `server/workspace.ts`, `library.ts` | Pastas, arquivos, prompts e gastos |
-| `server/jobs.ts`, `providers.ts` | Geração (Higgsfield e OpenRouter) |
+| `server/jobs.ts`, `providers.ts` | Geração. Cada provedor em `higgsfield.ts`, `magnific.ts`, `vidlab.ts`, `openrouterPricing.ts` |
+| `server/accounts.ts`, `assistants.ts` | Saldos; Claude e GPT pelos programas oficiais |
 | `server/mcp.ts` | Ferramentas do Claude |
 | `scripts/estudio.mjs` | Iniciar, atualizar, voltar versão |
 

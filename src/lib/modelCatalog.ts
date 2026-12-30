@@ -1,9 +1,9 @@
-import type { CatalogModel, ModelProvider } from '../../shared/modelCatalog';
+import { PROVIDER_IDS, PROVIDER_NAMES, type CatalogModel, type ModelProvider } from '../../shared/modelCatalog';
 import { api } from './api';
 export type ProviderSettings = { providers: Record<ModelProvider, { configured: boolean; source: string }> };
-export const providerNames: Record<ModelProvider, string> = { higgsfield: 'Higgsfield', openrouter: 'OpenRouter' };
+export const providerNames = PROVIDER_NAMES;
 export async function loadModelCatalog(kind: string = 'all') {
-  const providers = ['higgsfield', 'openrouter'] as const;
+  const providers = PROVIDER_IDS;
   const settings = await api<ProviderSettings>('/settings').catch(() => null);
   const connected = providers.filter(provider => settings?.providers[provider]?.configured);
   const requests = providers.flatMap(provider => (kind === 'all' ? ['image', 'video'] : [kind]).map(kind => ({ provider, kind })));

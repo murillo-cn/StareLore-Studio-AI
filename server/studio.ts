@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { CATEGORIES, LIBRARY_KINDS, NAMING_TOKENS, type StudioOverview } from '../shared/studio.js';
+import type { Accounts } from './accounts.js';
 import { HttpError } from './errors.js';
 import type { GenerationJobs } from './jobs.js';
 import type { Library } from './library.js';
@@ -20,7 +21,7 @@ const action = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['move', 'copy']), path: z.string(), projectId: z.string().optional(), category: category.optional(), folder: z.string().max(200).optional(), name: name.optional() }),
   z.object({ action: z.literal('trash'), path: z.string() }),
 ]);
-interface Context { store: WorkspaceStore; library: Library; generation: GenerationJobs; providers: Providers; dataDirectory: string; version: string; readJson: (request: IncomingMessage) => Promise<unknown> }
+interface Context { store: WorkspaceStore; library: Library; generation: GenerationJobs; providers: Providers; accounts: Accounts; dataDirectory: string; version: string; readJson: (request: IncomingMessage) => Promise<unknown> }
 
 /** Abre a pasta no Explorer/Finder. O caminho vem sempre do índice, nunca do navegador. */
 function openFolder(path: string) {
@@ -29,7 +30,7 @@ function openFolder(path: string) {
   child.on('error', () => undefined); child.unref();
 }
 
-export function createStudioRoutes({ store, library, generation, providers, dataDirectory, version, readJson }: Context) {
+export function createStudioRoutes({ store, library, generation, providers, accounts, dataDirectory, version, readJson }: Context) {
   const overview = async (): Promise<StudioOverview> => ({ version, workspace: store.directory, clients: store.clients(), projects: (await Promise.all(store.projects().map(project => library.summary(project)))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
   const summary = (id: string) => library.summary(store.project(id));
 
@@ -45,6 +46,8 @@ export function createStudioRoutes({ store, library, generation, providers, data
     if (path === '/trash/restore' && method === 'POST') return ok(await library.restore(z.object({ id: z.string().max(4000) }).parse(await readJson(request)).id));
     if (path === '/costs' && method === 'GET') return ok({ rows: await library.costs() });
     if (path === '/estimate' && method === 'POST') return ok({ cost: await providers.estimate(generationSchema.parse(await readJson(request))) });
+    if (path === '/accounts' && method === 'GET') return ok(await accounts.list(url.searchParams.has('fresh')));
+    if (path === '/accounts/balance' && method === 'PUT') { await accounts.type(await readJson(request)); return ok(await accounts.list()); }
     if (path === '/open-folder' && method === 'POST') { const input = z.object({ projectId: z.string().optional(), trash: z.boolean().optional() }).parse(await readJson(request)); const trash = join(store.directory, 'Lixeira'); if (input.trash) await mkdir(trash, { recursive: true }); openFolder(input.trash ? trash : input.projectId ? store.project(input.projectId).path : store.directory); return ok({ ok: true }); }
     if (path === '/workspace' && method === 'PUT') {
       const raw = z.object({ path: z.string().trim().min(1).max(1000) }).parse(await readJson(request)).path;

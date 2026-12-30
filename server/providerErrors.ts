@@ -1,4 +1,5 @@
 import type { Provider } from './credentials.js';
+import { PROVIDER_NAMES } from '../shared/modelCatalog.js';
 
 type Json = Record<string, unknown>;
 const record = (value: unknown): Json => value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
@@ -19,7 +20,9 @@ function detailOf(payload: unknown): string {
     return typeof error.msg === 'string' ? `${typeof field === 'string' ? `${fields[field]}: ` : ''}${error.msg}` : '';
   }).filter(Boolean).join('; ');
   const error = record(body.error);
-  return typeof error.message === 'string' ? error.message : typeof body.error === 'string' ? body.error : '';
+  // O Magnific explica por campo em details.errors; a mensagem geral não diz o que mudar.
+  const byField = Object.entries(record(record(body.details).errors)).slice(0, 3).map(([field, list]) => Array.isArray(list) && typeof list[0] === 'string' ? `${Object.hasOwn(fields, field) ? `${fields[field]}: ` : ''}${list[0]}` : '').filter(Boolean).join('; ');
+  return byField || (typeof error.message === 'string' ? error.message : typeof body.error === 'string' ? body.error : typeof body.message === 'string' ? body.message : '');
 }
 
 function safeDetail(detail: string, authorization?: string): string {
@@ -37,9 +40,14 @@ function safeDetail(detail: string, authorization?: string): string {
 }
 
 export function providerErrorMessage(provider: Provider, status: number, payload?: unknown, authorization?: string): string {
-  const name = provider === 'higgsfield' ? 'Higgsfield' : 'OpenRouter';
+  const name = PROVIDER_NAMES[provider], code = String(record(record(payload).error).code ?? record(payload).code ?? '');
   if (status === 401) return `A chave não foi aceita pelo ${name}. Confira a conexão do provedor.`;
-  if (status === 402 || status === 403 && provider === 'higgsfield') return `Saldo insuficiente no ${name}. Confira os créditos da sua conta no provedor.`;
+  if (code === 'api_wallet_exhausted' || status === 402 || status === 403 && provider === 'higgsfield') return `Saldo insuficiente no ${name}. Confira os créditos da sua conta no provedor.`;
+  if (provider === 'magnific') {
+    if (status === 458 || code === 'upgrade_required') return 'O seu plano do Magnific não inclui este modelo.';
+    if (status === 451) return 'O Magnific bloqueou este pedido na moderação de conteúdo. Mude o prompt ou a referência.';
+    if (status === 403 || status === 428) return 'O Magnific não liberou este recurso para a sua chave. A API que o Estúdio usa pede plano Premium, Premium+, Pro, Business ou Enterprise.';
+  }
   if (status === 403) return `Sua conta não tem permissão para este recurso do ${name}, ou a solicitação foi bloqueada pelo provedor.`;
   if (status === 404) return `Este modelo ou solicitação não está disponível para esta API ou conta do ${name}.`;
   if (status === 429) return `O ${name} atingiu o limite de solicitações. Aguarde e tente novamente.`;

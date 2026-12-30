@@ -155,7 +155,8 @@ export class GenerationJobs {
   create(request:GenerationRequest){const pending=this.creating.catch(()=>{}).then(()=>this.createNow(request));this.creating=pending;return pending;}
   private async createNow(request: GenerationRequest) {
     await this.ready;if(this.storageUnavailable)throw new HttpError(500,'Não foi possível abrir o histórico local de gerações.','generation_storage_unavailable');
-    this.providers.assertConfigured(request.provider);
+    if(request.assistant&&request.kind!=='motion')throw new HttpError(400,'Claude e GPT criam motion. Para imagem e vídeo, escolha um provedor.','unsupported_provider');
+    if(!request.assistant)this.providers.assertConfigured(request.provider);
     if (request.projectId) {
       const project = await this.projects.get(request.projectId);
       if (request.nodeId && !project.nodes.some(node => node.id === request.nodeId)) throw new HttpError(404, 'Nó não encontrado.', 'node_not_found');
@@ -214,7 +215,7 @@ export class GenerationJobs {
       job.status = 'running';
       await this.updateNode(job);
       if(!this.isActive(job))return;
-      const result = await this.providers.submit(job.request, job.controller.signal);
+      const result = await this.providers.submit(job.request, job.controller.signal, job.id);
       // Keep the single in-flight Higgsfield submission long enough to receive its ID.
       // Cancelling tracking must not lose the only way to request a remote cancellation.
       if(this.isCancelled(job)&&job.provider==='higgsfield'){
@@ -232,7 +233,7 @@ export class GenerationJobs {
         const choices = result.choices as { message?: { content?: string } }[] | undefined;
         const content = choices?.[0]?.message?.content;
         if (!content) throw new HttpError(502, 'O modelo não retornou uma cena.', 'invalid_scene');
-        job.scene = validateMotionScene(JSON.parse(content.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '')));
+        job.scene = validateMotionScene(JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1)));
         job.status = 'complete';
       } else if (job.provider === 'openrouter' && job.kind === 'image') {
         const data = result.data as { b64_json?: string; media_type?: string }[] | undefined;
@@ -311,6 +312,7 @@ export class GenerationJobs {
       outputs = [...(images ?? []).map(item => item.url), video?.url].filter((url): url is string => typeof url === 'string' && url.startsWith('https://')).slice(0, 4);
       if (!outputs.length) throw new HttpError(502, 'A geração terminou sem mídia disponível.', 'missing_output');
       if(this.recorded(job))outputs=await this.keepRemote(job,outputs);
+      await this.billed(job,result);
     }
     if(!this.isActive(job))return;
     job.outputs=outputs;
@@ -355,8 +357,8 @@ export class GenerationJobs {
     return saved;
   }
   private trackCost(job:GenerationJob,request:GenerationRequest){
-    if(!this.recorded(job)||request.provider!=='higgsfield')return;
-    void this.providers.estimate(request).then(cost=>cost&&this.library!.updateRecord(request.projectId!,job.id,record=>({...record,cost}))).catch(()=>{});
+    if(!this.recorded(job))return;
+    void this.providers.estimate({...request}).then(cost=>cost&&this.library!.updateRecord(request.projectId!,job.id,record=>record.cost&&!record.cost.estimated?record:{...record,cost})).catch(()=>{});
   }
   private async billed(job:GenerationJob,result:Record<string,unknown>){
     const usd=Number((result.usage as {cost?:unknown}|undefined)?.cost);

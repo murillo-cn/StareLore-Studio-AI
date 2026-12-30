@@ -1,4 +1,4 @@
-/** Abre o Estúdio de verdade num navegador, com um Higgsfield falso: nenhuma chave, nenhum crédito.
+/** Abre o Estúdio de verdade num navegador, com provedores, Claude e GPT falsos: nenhuma chave, nenhum crédito.
  *  npm run test:estudio            roda e fecha
  *  npm run test:estudio -- fotos   também salva telas em artifacts/ */
 import assert from 'node:assert/strict';
@@ -9,14 +9,29 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { createApp } from '../server/app.js';
+import type { Assistants } from '../server/assistants.js';
 import { Credentials } from '../server/credentials.js';
+import { createEmptyMotionScene } from '../shared/emptyMotion.js';
 
 const root = await mkdtemp(join(tmpdir(), 'estudio-tela-')), workspace = join(root, 'StareLore Studio'), photos = process.argv.includes('fotos') ? resolve('artifacts') : '';
 if (photos) await mkdir(photos, { recursive: true });
 const stills = ['epic', 'noir', 'drama', 'action', 'horror'], sent: { url: string; body: Record<string, unknown> }[] = [], ready = new Map<string, number>(), kinds = new Map<string, 'image' | 'video'>(); let count = 0;
-const app = createApp({ pollIntervalMs: 300, dataDirectory: join(root, 'dados'), workspaceDirectory: workspace, staticDirectory: resolve('dist'), credentials: new Credentials({ HF_KEY: 'falso:falso' }), fetch: async (input, init) => {
+const asked: string[] = [], assistants = { accounts: async () => [{ id: 'claude', installed: true, loggedIn: true, plan: 'max', limits: [{ label: '5 horas', used: 38, resetsAt: new Date(Date.now() + 7200000).toISOString() }, { label: 'Semana', used: 84, resetsAt: new Date(Date.now() + 2 * 86400000).toISOString() }] }, { id: 'gpt', installed: false, loggedIn: false, limits: [] }], write: async (id: string, model: string, _: string, prompt: string) => { asked.push(`${id}/${model}: ${prompt}`); return `\`\`\`json\n${JSON.stringify({ ...createEmptyMotionScene(), name: 'Abertura' })}\n\`\`\``; } } as unknown as Assistants;
+const vidlab = { data: [{ id: 'seedance-2.5', name: 'Seedance 2.5', kind: 'video', params: { prompt: {}, images: { max: 4 }, duration: { min: 4, max: 12 }, resolution: { values: ['720p', '1080p'] }, aspect_ratio: { values: ['16:9', '9:16'] } } }, { id: 'grok-imagine-image-2.0', name: 'Grok Imagine Image 2.0', kind: 'image', params: { prompt: {}, images: { max: 3 }, aspect_ratio: { values: ['16:9', '1:1'] } } }] };
+const app = createApp({ assistants, pollIntervalMs: 300, dataDirectory: join(root, 'dados'), workspaceDirectory: workspace, staticDirectory: resolve('dist'), credentials: new Credentials({ HF_KEY: 'falso:falso', MAGNIFIC_API_KEY: 'falso-magnific', VIDLAB_API_KEY: 'vidlab_sk_falso' }), fetch: async (input, init) => {
   const url = String(input);
   if (url.startsWith('https://cdn.example.com/')) return new Response(await readFile(url.endsWith('.mp4') ? 'scripts/fixtures/plano.mp4' : `public/arte/generos/${url.split('/').at(-1)}`));
+  if (url === 'https://vidlab.ai/v1/models') return Response.json(vidlab);
+  if (url === 'https://vidlab.ai/v1/estimate') return Response.json({ data: { price_usd: .2 } });
+  if (url === 'https://vidlab.ai/v1/balance') return Response.json({ data: { available_usd: 18.4 } });
+  if (url.startsWith('https://api.magnific.com/')) {
+    if (url.endsWith('/v2/account')) return Response.json({ data: { plan: { product_name: 'Pro' }, credits: { available: 1200 } } });
+    if (url.includes('dry_run')) return Response.json({ data: { credits: 700, certainty: 'exact' } });
+    if (url.endsWith('/download')) return Response.json({ data: { download_url: 'https://cdn.example.com/plano.mp4' } });
+    if (url.includes('/creations/')) return Response.json({ data: { creation_id: 'c1', status: 'completed', url: 'https://cdn.example.com/previa.mp4' } });
+    sent.push({ url, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> }); return Response.json({ data: [{ creation_id: 'c1', status: 'queued' }] }, { status: 202 });
+  }
+  if (url.startsWith('https://openrouter.ai/')) return Response.json({}, { status: 503 });
   if (url.includes('/estimate/')) return Response.json({ credits: '4', usd: '0.25' });
   if (url.endsWith('/files/generate-upload-url')) return Response.json({ upload_url: 'https://upload.example.com/x', public_url: 'https://cdn.example.com/epic.jpg' });
   if (url.startsWith('https://upload.example.com/')) return new Response(null, { status: 200 });
@@ -79,6 +94,8 @@ try {
   await front.locator('.st-space-cover').click(); const frame = front.frameLocator('iframe'); await frame.locator('.canvas-node').first().waitFor(); await page.waitForTimeout(600); await shot('11-space');
   await frame.getByRole('button', { name: 'Voltar ao Estúdio' }).first().click(); await front.getByRole('heading', { name: 'Curta Noir' }).waitFor(); assert.equal(await page.locator('.st-tab').count(), 3);
   await create('Motion'); await front.frameLocator('iframe').locator('.app-header').waitFor(); await page.waitForTimeout(900); await shot('12-motion');
+  const motion = front.frameLocator('iframe'); await motion.getByRole('button', { name: 'Criar com IA' }).first().click(); await motion.getByLabel('Prompt').fill('Abertura de 3 segundos'); await motion.getByText('84% usado').waitFor(); await shot('12b-motion-claude');
+  await motion.getByRole('button', { name: 'Criar cena com IA' }).click(); await motion.getByText('Cena criada. Ela já está aberta no editor.').waitFor(); assert.deepEqual(asked, ['claude/padrao: Abertura de 3 segundos']); await page.keyboard.press('Escape');
   await page.locator('.st-tab.on .st-tab-close').click(); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 3);
   // As abas voltam depois de recarregar
   await page.goto(base); await page.locator('.st-tab').nth(2).waitFor(); await front.locator('.st-card').first().waitFor(); await shot('13-inicio');
@@ -92,15 +109,25 @@ try {
   await page.keyboard.press('Alt+w'); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 4); await page.keyboard.press('Alt+Shift+T'); await page.waitForFunction(() => document.querySelectorAll('.st-tab').length === 5); await pin('Projetos');
   for (const [name, file] of [['Todos os Spaces', '16-spaces'], ['Lixeira', '17-lixeira']]) { await front.locator('.st-side').getByRole('button', { name }).click(); await front.getByRole('heading', { name }).waitFor(); await page.waitForTimeout(300); await shot(file); }
   await pin('Criar'); await front.getByText('Canvas de blocos conectados').waitFor(); await shot('18-criar');
+  // Trocar de provedor: compara preços, mostra o saldo, avisa quando não cobre e gera por lá
+  await pin('Projetos'); await front.locator('.st-side-list').getByRole('button', { name: 'Trailer Neon', exact: true }).click(); await front.getByRole('heading', { name: 'Trailer Neon' }).waitFor(); await create('Vídeo'); await front.getByLabel('Prompt').fill('Letreiro acende na chuva');
+  await front.locator('.st-provider').click(); await page.locator('.st-route').getByText('700 créditos').waitFor(); await page.locator('.st-route').getByText('US$ 0,20').waitFor(); await shot('18b-provedores');
+  await page.locator('.st-route', { hasText: 'Magnific' }).click(); await front.locator('.st-provider').getByText('1.200 créditos').waitFor(); await front.locator('.st-generate').getByText('700 créditos').waitFor();
+  await front.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '2 takes' }).click(); await front.getByText('Saldo menor que o preço').waitFor(); await shot('18c-saldo');
+  await front.getByRole('button', { name: 'Takes', exact: true }).click(); await page.getByRole('menuitemradio', { name: '1 take' }).click(); await front.locator('.st-generate').click(); await cards(1);
+  assert.match(sent.at(-1)!.url, /api\.magnific\.com\/v2\/videos\/generate\//);
+  await page.locator('.st-bar').getByRole('button', { name: 'Saldos e limites' }).hover(); await page.locator('.st-accounts').getByText('84% usado').waitFor(); await page.locator('.st-accounts').getByText('US$ 18,40').waitFor(); assert.match(await page.locator('.st-account.on').innerText(), /Magnific/); await page.waitForTimeout(200); await shot('18d-saldos');
+  await front.getByLabel('Prompt').hover(); await page.locator('.st-accounts').waitFor({ state: 'detached' });
   // Configurações: marca e cor valem na hora, também dentro do Space, e ficam salvas
   const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase());
   const settings = async (name: string) => { await page.locator('.st-bar').getByRole('button', { name: 'Menu', exact: true }).click(); await page.getByRole('menuitem', { name, exact: true }).click(); await page.getByRole('heading', { name: 'Configurações' }).waitFor(); };
   assert.equal(await accent(), '#D1FE17'); await settings('Aparência'); await shot('22-aparencia');
-  for (const [name, file] of [['Chaves de IA', '23-chaves'], ['Claude', '24-claude'], ['Avisos e abas', '25-avisos'], ['Pasta', '26-pasta']]) { await page.locator('.settings-tabs').getByRole('button', { name, exact: true }).click(); await page.waitForTimeout(150); await shot(file); }
+  for (const [name, file] of [['Chaves de IA', '23-chaves'], ['Claude e GPT', '24-claude'], ['Avisos e abas', '25-avisos'], ['Pasta', '26-pasta']]) { await page.locator('.settings-tabs').getByRole('button', { name, exact: true }).click(); await page.waitForTimeout(150); await shot(file); }
   await page.locator('.settings-tabs').getByRole('button', { name: 'Aparência' }).click(); await page.getByRole('button', { name: 'Cor #7C5CFF' }).click(); assert.equal(await accent(), '#7C5CFF');
   await page.getByRole('button', { name: /StareLore Studio/ }).click(); assert.equal(await accent(), '#FF1F5A', 'cada marca guarda a sua cor'); await page.keyboard.press('Escape');
   await page.locator('.brand-logo').first().waitFor(); await page.locator('.st-tab').getByText('Space principal').click(); await front.frameLocator('iframe').locator('.app-header').waitFor(); await page.waitForTimeout(500); await shot('27-starelore-space');
   assert.equal(await front.frameLocator('iframe').locator('html').getAttribute('data-brand'), 'starelore');
+  await page.locator('.st-tab').getByText('Trailer Neon · Vídeo').click(); await page.locator('.st-bar').getByRole('button', { name: 'Saldos e limites' }).hover(); await page.locator('.st-accounts').getByText('84% usado').waitFor(); await page.waitForTimeout(300); await shot('27b-starelore-saldos'); await front.getByLabel('Prompt').hover(); await page.locator('.st-accounts').waitFor({ state: 'detached' });
   await settings('Aparência'); await page.getByRole('button', { name: /Estúdio IA/ }).click(); assert.equal(await accent(), '#7C5CFF'); await page.keyboard.press('Escape'); await pin('Projetos'); await page.waitForTimeout(200); await shot('28-roxo'); await settings('Aparência'); await page.getByRole('button', { name: 'Voltar à cor original' }).click(); await page.keyboard.press('Escape');
   // Endereço da versão 1.1 continua valendo
   await page.goto(`${base}/?aba=custos`); await front.getByText('16 créditos').first().waitFor(); await shot('19-gastos');

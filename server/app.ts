@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { extname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { validateMotionScene, type MotionLayer } from '../shared/motion.js';
+import { Accounts } from './accounts.js';
+import { Assistants } from './assistants.js';
 import { Credentials, providerSchema } from './credentials.js';
 import { HttpError, publicError } from './errors.js';
 import { GenerationJobs } from './jobs.js';
@@ -73,18 +75,20 @@ function send(response: ServerResponse, path: string, range?: { start: number; e
   stream.pipe(response);
 }
 
-export interface AppOptions { dataDirectory?: string; workspaceDirectory?: string; pollIntervalMs?: number; staticDirectory?: string; credentials?: Credentials; fetch?: typeof fetch }
+export interface AppOptions { dataDirectory?: string; workspaceDirectory?: string; pollIntervalMs?: number; staticDirectory?: string; credentials?: Credentials; fetch?: typeof fetch; assistants?: Assistants }
 
 export function createApp(options: AppOptions = {}) {
   const dataDirectory = resolve(options.dataDirectory || process.env.ONUN_DATA_DIR || '.onun');
   const credentials = options.credentials ?? new Credentials(process.env, join(dataDirectory,'private','credentials.json'));
   const projects = new WorkspaceStore(options.workspaceDirectory ?? join(dataDirectory, 'workspace'));
   const library = new Library(projects, join(dataDirectory, 'tmp'));
-  const providers = new Providers(credentials, options.fetch);
+  const assistants = options.assistants ?? new Assistants();
+  const providers = new Providers(credentials, options.fetch, assistants);
+  const accounts = new Accounts(providers, assistants, library, join(dataDirectory, 'private', 'balances.json'));
   const generation = new GenerationJobs(providers, projects, join(dataDirectory, 'assets'), { library, maxActive: 8, pollIntervalMs: options.pollIntervalMs ?? 5000 });
   const renders = new RenderQueue(join(dataDirectory, 'renders'));
   const backups = new Backups(projects, dataDirectory, undefined, library);
-  const studio = createStudioRoutes({ store: projects, library, generation, providers, dataDirectory, version: VERSION, readJson });
+  const studio = createStudioRoutes({ store: projects, library, generation, providers, accounts, dataDirectory, version: VERSION, readJson });
 
   const server = createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -108,7 +112,7 @@ export function createApp(options: AppOptions = {}) {
       }
       if (path === '/api/settings') {
         if (method === 'GET') return json(response, 200, credentials.status());
-        if (method === 'POST') return json(response, 200, credentials.set(await readJson(request)));
+        if (method === 'POST') { const status = credentials.set(await readJson(request)); accounts.forget(); return json(response, 200, status); }
       }
       if (method === 'GET' && path === '/api/models') return json(response, 200, await providers.models(providerSchema.parse(url.searchParams.get('provider') ?? 'openrouter'), generationSchema.shape.kind.parse(url.searchParams.get('kind') ?? 'image')));
       if (path === '/api/projects') {

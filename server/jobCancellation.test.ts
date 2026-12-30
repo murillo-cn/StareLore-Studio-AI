@@ -23,7 +23,7 @@ async function promptly<T>(action:Promise<T>):Promise<T>{
   try{return await Promise.race([action,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('Cancel/status blocked on a provider response')),300);})]);}
   finally{if(timer)clearTimeout(timer);}
 }
-async function fixture(overrides:Partial<Pick<Providers,'submit'|'poll'|'cancelHiggsfield'|'videoContent'>>={}){
+async function fixture(overrides:Partial<Pick<Providers,'submit'|'poll'|'cancelHiggsfield'|'videoContent'>>={},cancelTimeoutMs=40){
   const directory=await mkdtemp(join(tmpdir(),'onun-cancel-'));
   const projects=new ProjectStore(join(directory,'projects'));
   await projects.save({id:'project',name:'Cancellation test',nodes:[{id:'source',kind:'image',title:'Image',x:0,y:0,width:300,prompt:'Test',provider:'higgsfield',model:'higgsfield/test',aspectRatio:'1:1',resolution:'1K',count:1,status:'none'}],edges:[],motion:createEmptyMotionScene('Blank')});
@@ -35,7 +35,7 @@ async function fixture(overrides:Partial<Pick<Providers,'submit'|'poll'|'cancelH
     async cancelHiggsfield(id:string){calls.cancel.push(id);return overrides.cancelHiggsfield?.(id)??{};},
     async videoContent(...args:Parameters<Providers['videoContent']>){return overrides.videoContent?.(...args)??new Uint8Array([1,2]);},
   } as unknown as Providers;
-  const jobs=new GenerationJobs(providers,projects,join(directory,'assets'),{pollIntervalMs:5,cancelTimeoutMs:40});
+  const jobs=new GenerationJobs(providers,projects,join(directory,'assets'),{pollIntervalMs:5,cancelTimeoutMs});
   const request=generationSchema.parse({provider:'higgsfield',kind:'image',model:'higgsfield/test',prompt:'Test',projectId:'project',nodeId:'source',requestId:crypto.randomUUID()});
   return {jobs,projects,calls,request,async close(){await jobs.dispose();await rm(directory,{recursive:true,force:true});}};
 }
@@ -102,7 +102,7 @@ test('a late video download cannot publish after tracking was cancelled',async()
 
 test('a late cancellation acknowledgement cannot reset a newer generation on the same node',async()=>{
   const remote=deferred<Record<string,unknown>>();let submissions=0;
-  const f=await fixture({submit:async()=>({request_id:'remote-'+(++submissions),status:'queued'}),cancelHiggsfield:async()=>remote.promise});
+  const f=await fixture({submit:async()=>({request_id:'remote-'+(++submissions),status:'queued'}),cancelHiggsfield:async()=>remote.promise},5000);
   try{
     const first=await f.jobs.create(f.request);await until(()=>f.calls.poll>0);
     await f.jobs.cancel(first.id);

@@ -28,7 +28,7 @@ import { useGeneration } from './lib/useGeneration';
 import { api, downloadFile } from './lib/api';
 import { uploadFile } from './features/studio/studioApi';
 import { loadModelCatalog, type ProviderSettings } from './lib/modelCatalog';
-import { modelSettings, type CatalogModel, type ModelProvider } from '../shared/modelCatalog';
+import { PROVIDER_NAMES, modelSettings, type CatalogModel, type ModelProvider } from '../shared/modelCatalog';
 import { ModelCatalogContext } from './lib/modelCatalog-context';
 import { restoreProjectArchive } from './lib/projectArchives';
 import './features/settings/settings.css';
@@ -57,7 +57,7 @@ export default function App() {
     const [inspected, setInspected] = useState<string | null>(null);
     const [modelNode, setModelNode] = useState<string | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const [settingsProvider, setSettingsProvider] = useState<'openrouter' | 'higgsfield'>('openrouter');
+    const [settingsProvider, setSettingsProvider] = useState<ModelProvider>('openrouter');
     const [settingsTab, setSettingsTab] = useState<'providers' | 'mcp'>('providers');
     const [exportOpen, setExportOpen] = useState(false);
     const [preview, setPreview] = useState<string | null>(null);
@@ -117,10 +117,10 @@ export default function App() {
         if (!node.prompt.trim()) { setToast(t('Adicione um prompt.')); return; }
         try {
             const settings = await api<ProviderSettings>('/settings');
-            if (!settings.providers[node.provider]?.configured) { setSettingsProvider(node.provider); setSettingsTab('providers'); setSettingsOpen(true); setToast(t('Conecte {provider} para gerar com este modelo.', { provider: node.provider === 'higgsfield' ? 'Higgsfield' : 'OpenRouter' })); return; }
+            if (!settings.providers[node.provider]?.configured) { setSettingsProvider(node.provider); setSettingsTab('providers'); setSettingsOpen(true); setToast(t('Conecte {provider} para gerar com este modelo.', { provider: PROVIDER_NAMES[node.provider] })); return; }
             const catalog = await api<{ models: CatalogModel[] }>(`/models?provider=${node.provider}&kind=${node.kind === 'video' ? 'video' : 'image'}`);
             const entry = catalog.models.find(model => model.id === node.model && model.provider === node.provider);
-            if (entry?.supported === false || !entry && node.provider === 'higgsfield') { setModelNode(node.id); setToast(t('Este modelo não está no catálogo atual. Escolha outro modelo.')); return; }
+            if (entry?.supported === false || !entry && node.provider !== 'openrouter') { setModelNode(node.id); setToast(t('Este modelo não está no catálogo atual. Escolha outro modelo.')); return; }
             if (entry) {
                 setCatalogModels(models => [...models.filter(model => model.id !== entry.id || model.provider !== entry.provider), entry]);
                 const supportedSettings = modelSettings(entry, node);
@@ -323,7 +323,7 @@ export default function App() {
  {mode === 'canvas' && inspectNode && <Inspector node={inspectNode} references={visibleProject.edges.filter(e => e.target === inspectNode.id).map(e => visibleProject.nodes.find(n => n.id === e.source)).filter(Boolean) as CanvasNode[]} onClose={() => setInspected(null)} onChange={change => patch(inspectNode.id, change)} onModel={() => setModelNode(inspectNode.id)} onGenerate={() => action(inspectNode.id, 'run')} onCancel={() => action(inspectNode.id, 'cancel')}/>}
  {referenceTarget && <ReferencePicker key={referenceTarget.id} project={project} target={referenceTarget} onClose={() => setReferenceNode(null)} onToggle={sourceId => toggleReference(referenceTarget.id, sourceId)} onImport={files => upload(files, referenceTarget.id)}/>}
  <BackupDialog open={backupOpen} projectId={project.id} onClose={() => setBackupOpen(false)} beforeBackup={saveCurrentProject} onRestore={id => { location.href = `/space?project=${encodeURIComponent(id)}`; }}/>
- <MotionAssistant open={assistantOpen} onClose={() => setAssistantOpen(false)} project={project} onScene={() => void sync()} onConnect={() => { setAssistantOpen(false); setSettingsTab('mcp'); setSettingsOpen(true); }}/><Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} initialTab={settingsTab} initialProvider={settingsProvider}/><ModelPicker hasReferences={project.edges.some(edge => edge.target === modelNode && project.nodes.some(node => node.id === edge.source && !!node.media))} onConnect={() => { setSettingsTab('providers'); setSettingsOpen(true); }} node={visibleProject.nodes.find(n => n.id === modelNode) ?? null} onClose={() => setModelNode(null)} onSelect={chooseModel}/><ExportDialog mode={mode} selectedId={mode === 'canvas' ? selected : null} onDownload={id => action(id, 'download')} beforeExport={saveCurrentProject} open={exportOpen} onClose={() => setExportOpen(false)} project={project}/>
+ <MotionAssistant open={assistantOpen} onClose={() => setAssistantOpen(false)} project={project} onScene={() => void sync()} onConnect={tab => { setAssistantOpen(false); setSettingsTab(tab); if (tab === 'providers') setSettingsProvider('openrouter'); setSettingsOpen(true); }}/><Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} initialTab={settingsTab} initialProvider={settingsProvider}/><ModelPicker hasReferences={project.edges.some(edge => edge.target === modelNode && project.nodes.some(node => node.id === edge.source && !!node.media))} onConnect={() => { setSettingsTab('providers'); setSettingsOpen(true); }} node={visibleProject.nodes.find(n => n.id === modelNode) ?? null} onClose={() => setModelNode(null)} onSelect={chooseModel}/><ExportDialog mode={mode} selectedId={mode === 'canvas' ? selected : null} onDownload={id => action(id, 'download')} beforeExport={saveCurrentProject} open={exportOpen} onClose={() => setExportOpen(false)} project={project}/>
  {previewNode && <MediaPreview key={`${previewNode.id}:${previewNode.media ?? previewNode.artwork ?? ""}`} node={previewNode} onClose={() => setPreview(null)}/>}
  <Modal open={!!historyNode} onOpenChange={o => !o && setHistoryNode(null)} title={t("Histórico")}>{(project.nodes.find(n => n.id === historyNode)?.outputs ?? []).length ? <div className="library-grid">{project.nodes.find(n => n.id === historyNode)?.outputs?.map((url, i) => <a href={url} target="_blank" rel="noopener noreferrer" key={url}>{t("Resultado")} {i + 1}</a>)}</div> : <p className="muted" style={{ fontSize: 13 }}>{t("Nenhum resultado gerado.")}</p>}</Modal><Modal open={rename} onOpenChange={setRename} title={t("Nome do seu projeto")}><form className="form-stack" onSubmit={e => { e.preventDefault(); setRename(false); }}><input aria-label={t("Nome do projeto")} className="text-input" maxLength={120} value={project.name} onChange={e => update(p => ({ ...p, name: e.target.value }))}/><button className="button primary">{t("Salvar nome")}</button></form></Modal>
  <Modal open={help} onOpenChange={setHelp} title={t("Atalhos de teclado")}><div className="keyboard-list"><span>{t("Desfazer")}</span><kbd>⌘ Z</kbd><span>{t("Refazer")}</span><kbd>⌘ ⇧ Z</kbd><span>{t("Duplicar nó")}</span><kbd>⌘ D</kbd><span>{t("Excluir nó")}</span><kbd>Delete</kbd><span>{t("Ajustar zoom")}</span><kbd>⌘ + scroll</kbd><span>{t("Desselecionar")}</span><kbd>Esc</kbd></div></Modal>

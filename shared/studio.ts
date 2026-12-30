@@ -1,3 +1,4 @@
+import type { AssistantId, ModelProvider } from './modelCatalog.js';
 export const CATEGORIES = ['Imagens', 'Videos', 'Audios', 'Referencias'] as const;
 export type Category = typeof CATEGORIES[number];
 export type FileStatus = 'none' | 'review' | 'progress' | 'approved' | 'rejected';
@@ -5,10 +6,16 @@ export type FileStatus = 'none' | 'review' | 'progress' | 'approved' | 'rejected
 export const LIBRARY_KINDS = ['personagem', 'estilo', 'produto', 'local'] as const;
 export type LibraryKind = typeof LIBRARY_KINDS[number];
 export type StudioMode = 'imagem' | 'video' | 'cinema' | 'space';
+/** Saldo de um provedor. `api` veio da conta; `manual` é o valor digitado menos o que o Estúdio gastou desde então. */
+export interface Balance { amount: number; unit: 'usd' | 'credits'; source: 'api' | 'manual' }
+export interface ProviderAccount { id: ModelProvider; configured: boolean; balance?: Balance; plan?: string; note?: string; error?: string; link: string }
+export interface UsageLimit { label: string; used: number; resetsAt?: string }
+export interface AssistantAccount { id: AssistantId; installed: boolean; loggedIn: boolean; plan?: string; limits: UsageLimit[]; error?: string }
+export interface Accounts { providers: ProviderAccount[]; assistants: AssistantAccount[]; checkedAt: string }
 export interface Cost { credits?: number; usd?: number; estimated: boolean }
 export interface GenerationRecord {
   id: string; createdAt: string; status: 'gerando' | 'pronto' | 'erro' | 'cancelado'; kind: 'image' | 'video';
-  provider: 'higgsfield' | 'openrouter'; model: string; title: string; version: number;
+  provider: ModelProvider; model: string; title: string; version: number;
   /** Texto enviado ao modelo. `basePrompt` é o que a pessoa digitou, sem a direção do Cinema. */
   prompt: string; basePrompt: string; mode: StudioMode; choices: Record<string, string>;
   aspectRatio: string; resolution: string; duration?: number; generateAudio?: boolean; count: number;

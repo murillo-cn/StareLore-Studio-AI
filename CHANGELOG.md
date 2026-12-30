@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.4.0 (2026-12-30)
+
+- Magnific e VidLab como provedores, preço e saldo de cada um antes de gerar, troca de provedor em um clique, painel de saldos e limites, e Motion com Claude ou GPT pelo login
+
 ## 1.3.0 (2026-12-30)
 
 - Duas marcas no mesmo programa: Estúdio IA (padrão, só o nome) e StareLore Studio, com cor de destaque ajustável em cada uma, e Configurações reunidas numa tela só

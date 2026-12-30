@@ -180,9 +180,10 @@ export function Browse({ place, active, lastProject }: PageProps) {
 }
 
 export function Create({ place, active }: PageProps) {
-  const { data, models, configured, go, open, settings, notify, watch, draftRevision, dialog } = useStudio(), project = data.projects.find(item => item.id === place.projectId), projectId = project?.id ?? '', mode = place.mode ?? 'imagem', folder = place.folder;
+  const { data, models, configured, accounts, using, go, open, settings, notify, watch, draftRevision, dialog } = useStudio(), project = data.projects.find(item => item.id === place.projectId), projectId = project?.id ?? '', mode = place.mode ?? 'imagem', folder = place.folder;
   const { files, records, loaded, load } = useFiles(projectId || undefined, active && !!projectId), [draft, setDraftState] = useState<Draft | null>(null);
   useEffect(() => { if (!projectId) return setDraftState(null); const saved = loadDraft(projectId, mode); setDraftState(folder === undefined ? saved : { ...saved, folder }); }, [projectId, mode, folder, draftRevision]);
+  const paying = draft?.provider; useEffect(() => { if (active && paying) using(paying); }, [active, paying, using]);
   const setDraft = (next: Draft) => { setDraftState(next); storeDraft(projectId, mode, next); };
   const scoped = useMemo(() => projectId ? files.filter(file => mode === 'cinema' ? file.generation?.mode === 'cinema' : file.kind === (mode === 'imagem' ? 'image' : 'video') && file.category !== 'Referencias') : [], [files, mode, projectId]), state = useFilter(scoped);
   if (!project) return <div className="st-scroll"><div className="st-empty"><Empty icon="folder">{data.projects.length ? 'Esse projeto não está mais na pasta de trabalho.' : 'Crie um projeto para começar.'}</Empty><button className="button primary" onClick={() => data.projects.length ? go({ ...place, projectId: data.projects[0].id }) : dialog({ type: 'project' })}>{data.projects.length ? `Usar ${data.projects[0].name}` : 'Novo projeto'}</button></div></div>;
@@ -190,7 +191,7 @@ export function Create({ place, active }: PageProps) {
       <nav className="st-tabs" aria-label="Modos">{MODES.map(item => <button key={item.id} className={mode === item.id ? 'on' : ''} aria-current={mode === item.id ? 'page' : undefined} onClick={() => go({ view: 'criar', projectId, mode: item.id })}><Icon name={item.icon} size={15}/>{item.label}</button>)}</nav>
       <Toolbar state={state}/><button className="button" onClick={() => open({ view: 'projeto', projectId })}><Icon name="folder" size={15}/>Ver projeto</button></header>
     <div className="st-scroll with-composer">{loaded && <Files key={mode} files={state.visible} all={files} records={state.on ? [] : records.filter(record => mode === 'cinema' ? record.mode === 'cinema' : record.kind === (mode === 'imagem' ? 'image' : 'video'))} projectId={projectId} active={active} by="day" mode={mode} folders={project.folders} empty={state.on ? <Empty icon="image">Nada com esse filtro.</Empty> : <><Eye size={60}/><div>O que você gerar aparece aqui e na pasta do projeto.</div></>}/>}</div>
-    {draft && <Composer key={projectId + mode} projectId={projectId} folders={project.folders} mode={mode} models={models} configured={configured} draft={draft} onDraft={setDraft} onStarted={() => { watch(projectId); void load().catch(() => undefined); }} onConnect={settings} notify={notify}/>}</div>;
+    {draft && <Composer key={projectId + mode} projectId={projectId} folders={project.folders} mode={mode} models={models} configured={configured} accounts={accounts} draft={draft} onDraft={setDraft} onStarted={() => { watch(projectId); void load().catch(() => undefined); }} onConnect={() => settings(draft.provider)} notify={notify}/>}</div>;
 }
 export function Page(props: PageProps) {
   const { view } = props.place;

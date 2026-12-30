@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { CatalogModel, ModelProvider } from '../../../shared/modelCatalog';
-import type { FileStatus, GenerationRecord, LibraryKind, StudioFile, StudioOverview, StudioProject } from '../../../shared/studio';
+import type { Accounts, FileStatus, GenerationRecord, LibraryKind, StudioFile, StudioOverview, StudioProject } from '../../../shared/studio';
 import type { ComposerMode, Draft } from './Composer';
 import type { Place } from './tabs';
 import { studio } from './studioApi';
@@ -19,12 +19,14 @@ export interface FileActions {
   recreate: (record: GenerationRecord, projectId: string) => void; reference: (file: StudioFile, mode?: ComposerMode) => void; animate: (file: StudioFile) => void; space: (file: StudioFile, spaceId: string) => void;
 }
 export interface StudioContext {
-  data: StudioOverview; models: CatalogModel[]; configured: Record<ModelProvider, boolean>;
+  data: StudioOverview; models: CatalogModel[]; configured: Record<ModelProvider, boolean>; accounts: Accounts | null;
+  /** Conta que a tela Criar aberta vai usar. */
+  using: (provider: ModelProvider) => void;
   preferences: Preferences; prefer: (change: Partial<Preferences>) => void;
   /** Muda quando algo no disco mudou; as páginas abertas recarregam. */
   revision: number; reload: () => Promise<void>; draftRevision: number;
   open: (place: Place, fresh?: boolean) => void; go: (place: Place) => void;
-  dialog: (dialog: DialogState) => void; settings: () => void; notify: (text: string, undo?: () => void) => void; attempt: (work: () => Promise<unknown>, done?: string) => Promise<boolean>;
+  dialog: (dialog: DialogState) => void; settings: (provider?: ModelProvider) => void; notify: (text: string, undo?: () => void) => void; attempt: (work: () => Promise<unknown>, done?: string) => Promise<boolean>;
   focus: string; focusOn: (file: string) => void;
   watch: (projectId: string) => void; compose: (projectId: string, mode: ComposerMode, draft: Draft) => void; upload: (projectId: string, files: File[], options?: { folder?: string; library?: LibraryKind }) => Promise<void>; actions: FileActions;
 }
