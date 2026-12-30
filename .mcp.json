@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "estudio-ia": { "command": "node", "args": ["--import", "tsx", "server/mcp.ts"] }
+    "starelore-studio": { "command": "node", "args": ["--import", "tsx", "server/mcp.ts"] }
   }
 }

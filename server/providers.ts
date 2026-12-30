@@ -67,7 +67,7 @@ export class Providers {
     const authorization = authenticated ? this.credentials.header(provider) : undefined;
     const response = await this.request(`${origin}${path}`, {
       method, redirect: 'error',
-      headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}), ...(provider === 'openrouter' ? { 'X-Title': 'Estudio IA' } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}), ...(provider === 'openrouter' ? { 'X-Title': 'StareLore Studio' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(20_000),
     });

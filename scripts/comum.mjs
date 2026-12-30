@@ -19,12 +19,14 @@ export function npm(...args) { const result = process.platform === 'win32' ? spa
 export function pasta() {
   if (process.env.ESTUDIO_PASTA) return resolve(process.env.ESTUDIO_PASTA);
   try { const { path } = JSON.parse(readFileSync(join(resolve(raiz, process.env.ONUN_DATA_DIR || '.onun'), 'workspace.json'), 'utf8')); if (path) return resolve(path); } catch { /* Primeira abertura. */ }
-  return join(homedir(), 'Estudio IA');
+  // Quem já usava a pasta com o nome antigo continua nela.
+  const antiga = join(homedir(), 'Estudio IA');
+  return existsSync(antiga) ? antiga : join(homedir(), 'StareLore Studio');
 }
 /** Guarda o programa inteiro da versão atual em <pasta>/Versoes. Nunca substitui um backup. */
 export function guardarVersao(ref = 'HEAD') {
   const destino = join(pasta(), 'Versoes'); mkdirSync(destino, { recursive: true });
-  const numero = JSON.parse(git('show', `${ref}:package.json`)).version, arquivo = join(destino, `estudio-ia-v${numero}-${git('rev-parse', '--short', ref)}.zip`);
+  const numero = JSON.parse(git('show', `${ref}:package.json`)).version, arquivo = join(destino, `starelore-studio-v${numero}-${git('rev-parse', '--short', ref)}.zip`);
   if (existsSync(arquivo)) return arquivo;
   const temporario = `${arquivo}.parcial`;
   try { git('archive', '--format=zip', `--output=${temporario}`, ref); renameSync(temporario, arquivo); } finally { rmSync(temporario, { force: true }); }

@@ -1,4 +1,4 @@
-> Documento técnico herdado do OnunSpace. No Estúdio IA o Electron foi removido, os projetos ficam na pasta de trabalho (veja o [guia](../GUIA.md)) e as chaves continuam em `.onun/`. Onde houver diferença, vale o guia.
+> Documento técnico herdado do OnunSpace. No StareLore Studio o Electron foi removido, os projetos ficam na pasta de trabalho (veja o [guia](../GUIA.md)) e as chaves continuam em `.onun/`. Onde houver diferença, vale o guia.
 
 # Onun Space: runtime local, provedores e MCP
 

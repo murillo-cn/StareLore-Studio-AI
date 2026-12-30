@@ -11,7 +11,7 @@ import { chromium } from 'playwright';
 import { createApp } from '../server/app.js';
 import { Credentials } from '../server/credentials.js';
 
-const root = await mkdtemp(join(tmpdir(), 'estudio-tela-')), workspace = join(root, 'Estudio IA'), photos = process.argv.includes('fotos') ? resolve('artifacts') : '';
+const root = await mkdtemp(join(tmpdir(), 'estudio-tela-')), workspace = join(root, 'StareLore Studio'), photos = process.argv.includes('fotos') ? resolve('artifacts') : '';
 if (photos) await mkdir(photos, { recursive: true });
 const stills = ['epic', 'noir', 'drama', 'action', 'horror'], sent: { url: string; body: Record<string, unknown> }[] = [], ready = new Map<string, number>(), kinds = new Map<string, 'image' | 'video'>(); let count = 0;
 const app = createApp({ pollIntervalMs: 300, dataDirectory: join(root, 'dados'), workspaceDirectory: workspace, staticDirectory: resolve('dist'), credentials: new Credentials({ HF_KEY: 'falso:falso' }), fetch: async (input, init) => {

@@ -1,4 +1,4 @@
-# Estúdio IA
+# StareLore Studio
 
 Produção de imagem e vídeo com IA no seu computador. Cada projeto é uma pasta; tudo que é gerado cai nela.
 

@@ -1,11 +1,11 @@
-# Guia do Estúdio IA
+# Guia do StareLore Studio
 
 ## Instalar (uma vez)
 
 1. Instale o [Node.js LTS](https://nodejs.org) e o [Git](https://git-scm.com).
 2. Baixe o projeto numa pasta comum, **fora do Google Drive** (são milhares de arquivinhos):
    ```bash
-   git clone https://github.com/murillo-cn/StareLore-Studio-AI.git EstudioIA
+   git clone https://github.com/murillo-cn/StareLore-Studio-AI.git StareLoreStudio
    ```
 3. Abra `Iniciar.bat` (Windows) ou `Iniciar.command` (Mac). A primeira vez demora mais.
 4. Em **Chaves e Claude**, cole a chave da API do Higgsfield. O saldo da API é separado do plano do site.
@@ -15,7 +15,7 @@ Depois disso é só abrir o Iniciar. Ele busca a versão nova sozinho; não prec
 ## Pastas
 
 ```
-Estudio IA/                      pasta de trabalho
+StareLore Studio/                      pasta de trabalho
 ├── Clientes/
 │   └── Nome do cliente/
 │       └── Nome do projeto/

@@ -24,8 +24,8 @@ test('HTTP origin protection, persistence, conflicts and provider failure bounda
     assert.equal((await fetch(`${base}/api/health`, {headers:{Origin:base}})).status, 200);
     assert.equal((await fetch(`${base}/api/health`, {headers:{Origin:'http://127.0.0.1:9999'}})).status, 403);
     const mcpConfig = await (await fetch(`${base}/api/mcp/config`)).json();
-    assert.equal(mcpConfig.mcpServers['estudio-ia'].args[0], '--import');
-    assert.ok(mcpConfig.mcpServers['estudio-ia'].args[1].startsWith('file://'));
+    assert.equal(mcpConfig.mcpServers['starelore-studio'].args[0], '--import');
+    assert.ok(mcpConfig.mcpServers['starelore-studio'].args[1].startsWith('file://'));
     assert.equal((await fetch(`${base}/api/settings`, { headers: { Origin: 'https://hostile.example' } })).status, 403);
     assert.equal((await fetch(`${base}/api/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 403);
     const project = { id: 'api-project', name: 'API test', nodes: [], edges: [], motion: defaultScene };

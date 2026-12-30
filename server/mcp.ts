@@ -19,7 +19,7 @@ async function requestRuntime(base: string, path: string, method = 'GET', body?:
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, { method, headers: { 'Content-Type': 'application/json', 'X-Onun-Client': 'studio' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(130_000), redirect: 'error' });
-  } catch { throw new Error('O Estúdio IA está fechado. Abra pelo arquivo Iniciar e tente de novo.'); }
+  } catch { throw new Error('O StareLore Studio está fechado. Abra pelo arquivo Iniciar e tente de novo.'); }
   const result = await response.json() as { error?: string };
   if (!response.ok) throw new Error(result.error ?? `Falha no runtime (HTTP ${response.status}).`);
   return result;
@@ -33,7 +33,7 @@ export function createMcpServer(base = runtime) {
     const project = projectSchema.parse(await api(`/api/projects/${id}`));
     return api(`/api/projects/${id}`, 'PUT', { project: change(project), expectedRevision: project.revision });
   };
-  const server = new McpServer({ name: 'estudio-ia', version: '1.0.0' });
+  const server = new McpServer({ name: 'starelore-studio', version: '1.0.0' });
   const register = <T extends z.ZodRawShape>(name: string, description: string, inputSchema: T, run: (input: z.infer<z.ZodObject<T>>) => Promise<unknown>, readOnly = false) => {
     server.registerTool(name, { description, inputSchema: z.object(inputSchema), annotations: { readOnlyHint: readOnly, destructiveHint: name.endsWith('_remove'), idempotentHint: readOnly, openWorldHint: name === 'studio_generate' || name.startsWith('generation') || name === 'models_list' || name === 'project_backup_create' } }, async (input: unknown) => {
       try { return { content: [{ type: 'text' as const, text: JSON.stringify(await run(z.object(inputSchema).parse(input)), null, 2) }] }; }

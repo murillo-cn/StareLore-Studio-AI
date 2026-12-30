@@ -49,7 +49,7 @@ export function Studio() {
   // Rápido enquanto gera; devagar no resto, para pegar o que o Claude ou o Explorer mudaram.
   useEffect(() => { const timer = setInterval(() => { if (!document.hidden) void loadFiles().catch(() => undefined); }, running ? 2500 : 15000); return () => clearInterval(timer); }, [running, loadFiles]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 6000); return () => clearTimeout(timer); }, [toast]);
-  useEffect(() => { document.title = project ? `${project.name} · Estúdio IA` : 'Estúdio IA'; }, [project]);
+  useEffect(() => { document.title = project ? `${project.name} · StareLore Studio` : 'StareLore Studio'; }, [project]);
   useEffect(() => { setDraftState(projectId && mode ? loadDraft(projectId, mode) : null); }, [projectId, mode]);
   const setDraft = (next: Draft) => { setDraftState(next); if (projectId && mode) storeDraft(projectId, mode, next); };
 
@@ -95,7 +95,7 @@ export function Studio() {
   if (!data) return <main className="st-offline"><span className="st-spinner"/></main>;
   return <div className="st-app">
     <aside className="st-side">
-      <button className="st-brand" onClick={() => go('')}><img src="/assets/estudio.svg" alt=""/>Estúdio IA</button>
+      <button className="st-brand" onClick={() => go('')}><img src="/assets/estudio.svg" alt=""/>StareLore Studio</button>
       <label className="st-search"><Icon name="search" size={14}/><input aria-label="Buscar projeto" placeholder="Buscar projeto" value={search} onChange={event => setSearch(event.target.value)}/></label>
       <nav aria-label="Projetos"><button className={`st-row ${!projectId && tab !== 'custos' ? 'on' : ''}`} onClick={() => go('')}><Icon name="grid" size={15}/>Todos os projetos</button><button className={`st-row ${!projectId && tab === 'custos' ? 'on' : ''}`} onClick={() => go('', 'custos')}><Icon name="wallet" size={15}/>Gastos</button>
         <div className="st-side-title">Clientes<IconButton icon="plus" label="Novo cliente" onClick={() => setDialog({ type: 'client' })}/></div>

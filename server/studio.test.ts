@@ -20,7 +20,7 @@ const MODEL = 'xai/grok-imagine-image-2.0';
 async function start(directory?: string, options: { failDownloads?: () => boolean } = {}) {
   const root = directory ?? await mkdtemp(join(tmpdir(), 'estudio-'));
   const sent: { url: string; body: unknown }[] = [];
-  const app = createApp({ dataDirectory: join(root, 'dados'), workspaceDirectory: join(root, 'Estudio IA'), credentials: new Credentials({ HF_KEY: 'fake-studio-key:secret' }), fetch: async (input, init) => {
+  const app = createApp({ dataDirectory: join(root, 'dados'), workspaceDirectory: join(root, 'StareLore Studio'), credentials: new Credentials({ HF_KEY: 'fake-studio-key:secret' }), fetch: async (input, init) => {
     const url = String(input);
     if (init?.body) sent.push({ url, body: typeof init.body === 'string' ? JSON.parse(init.body) : 'bytes' });
     if (url.startsWith('https://cdn.example.com/')) {
@@ -44,7 +44,7 @@ async function start(directory?: string, options: { failDownloads?: () => boolea
   const upload = async (id: string, name: string, bytes: Uint8Array) => fetch(`${base}/api/studio/projects/${id}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'X-Onun-Client': 'studio', 'Content-Type': 'application/octet-stream' }, body: bytes as unknown as BodyInit });
   const finish = async (id: string) => { for (let i = 0; i < 200; i++) { const job = await call<{ status: string; outputs: string[]; error?: string }>(`/api/jobs/${id}`); if (!['queued', 'running'].includes(job.status)) return job; await pause(10); } throw new Error('Tempo esgotado'); };
   const stop = () => new Promise<void>(resolve => { app.server.close(() => resolve()); app.server.closeAllConnections(); });
-  return { root, base, sent, call, upload, finish, stop, app, workspace: join(root, 'Estudio IA'), clean: async () => { await stop(); await rm(root, { recursive: true, force: true }); } };
+  return { root, base, sent, call, upload, finish, stop, app, workspace: join(root, 'StareLore Studio'), clean: async () => { await stop(); await rm(root, { recursive: true, force: true }); } };
 }
 const generation = (projectId: string, title: string, extra: object = {}) => ({ provider: 'higgsfield', kind: 'image', model: MODEL, prompt: 'Um carro vermelho. Direção: lente 35mm.', aspectRatio: '1:1', projectId, requestId: randomUUID(), studio: { mode: 'cinema', basePrompt: 'Um carro vermelho', choices: { lens: 'anamorphic' }, title }, ...extra });
 

@@ -1,4 +1,4 @@
-# Estúdio IA
+# StareLore Studio
 
 App local (Vite + React + Node). Fale com o usuário em português, direto e curto.
 

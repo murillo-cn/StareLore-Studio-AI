@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createApp } from './app.js';
@@ -11,9 +11,11 @@ const dataDirectory = resolve(process.env.ONUN_DATA_DIR || '.onun');
 function workspaceDirectory() {
   if (process.env.ESTUDIO_PASTA) return resolve(process.env.ESTUDIO_PASTA);
   try { const saved = JSON.parse(readFileSync(join(dataDirectory, 'workspace.json'), 'utf8')) as { path?: unknown }; if (typeof saved.path === 'string' && saved.path) return resolve(saved.path); } catch { /* Primeira abertura. */ }
-  return join(homedir(), 'Estudio IA');
+  // Quem já usava a pasta com o nome antigo continua nela.
+  const antiga = join(homedir(), 'Estudio IA');
+  return existsSync(antiga) ? antiga : join(homedir(), 'StareLore Studio');
 }
 const app = createApp({ dataDirectory, workspaceDirectory: workspaceDirectory(), staticDirectory: process.env.ONUN_STATIC_DIR ? resolve(process.env.ONUN_STATIC_DIR) : resolve('dist') });
-app.server.listen(port, '127.0.0.1', () => process.stdout.write(`Estúdio IA em http://127.0.0.1:${port}\nPasta: ${app.projects.directory}\n`));
+app.server.listen(port, '127.0.0.1', () => process.stdout.write(`StareLore Studio em http://127.0.0.1:${port}\nPasta: ${app.projects.directory}\n`));
 app.server.on('error', error => { process.stderr.write(`Não foi possível iniciar: ${error.message}\n`); process.exitCode = 1; });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { app.server.close(); setTimeout(() => process.exit(0), 2000).unref(); });
