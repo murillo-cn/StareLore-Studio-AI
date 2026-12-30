@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.7.0 (2026-12-30)
+
+- Aplicativo para Windows com instalador: escolhe a pasta na primeira abertura, acha o Google Drive e se atualiza sozinho
+
 ## 1.6.0 (2026-12-30)
 
 - Régua de duração até 60 s, proporção e qualidade em painéis, projeto pessoal sempre presente, menu de blocos no ponteiro do Space e tela vazia parada

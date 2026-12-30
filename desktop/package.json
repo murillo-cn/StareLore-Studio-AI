@@ -1,0 +1,83 @@
+{
+  "name": "estudio-ia-desktop",
+  "productName": "Estudio IA",
+  "version": "1.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Estúdio de criação com IA no seu computador",
+  "author": "Estudio IA",
+  "main": "main.mjs",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "ajv": "8.20.0",
+    "fflate": "0.8.3",
+    "gsap": "3.15.0",
+    "playwright": "1.63.0",
+    "zod": "4.6.7",
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "scripts": {
+    "montar": "node montar.mjs",
+    "abrir": "electron .",
+    "instalador": "electron-builder --win nsis --x64 --publish never"
+  },
+  "overrides": {
+    "semver": "^7.8.6",
+    "minimatch": "^11.0.8",
+    "tar": "^8.2.1"
+  },
+  "build": {
+    "appId": "ia.estudio.app",
+    "productName": "Estudio IA",
+    "copyright": "MIT",
+    "asar": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "../release",
+      "buildResources": "."
+    },
+    "files": [
+      "main.mjs",
+      "servidor.mjs",
+      "pastas.mjs",
+      "preload.cjs",
+      "bem-vindo.html",
+      "bem-vindo.js",
+      "icon.png",
+      "programa/**/*"
+    ],
+    "icon": "icon.png",
+    "publish": {
+      "provider": "github",
+      "owner": "murillo-cn",
+      "repo": "StareLore-Studio-AI"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Estudio-IA-Instalador-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Estúdio IA",
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046"
+    }
+  }
+}

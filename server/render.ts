@@ -87,7 +87,9 @@ export class RenderQueue {
       const font = existsSync(fontPath) ? `data:font/woff2;base64,${(await readFile(fontPath)).toString('base64')}` : undefined
       job.status = 'rendering'
       const chromePath = process.env.ONUN_CHROMIUM_PATH || (existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : undefined)
-      browser = await chromium.launch({ headless: true, ...(chromePath ? { executablePath: chromePath } : {}) })
+      // Sem o Chromium do Playwright, usa o Chrome ou o Edge já instalado (todo Windows tem o Edge).
+      const launch = (options: object) => chromium.launch({ headless: true, ...options })
+      browser = await (chromePath ? launch({ executablePath: chromePath }) : launch({}).catch(error => launch({ channel: 'chrome' }).catch(() => launch({ channel: 'msedge' })).catch(() => { throw error })))
       abort.signal.throwIfAborted()
       const context = await browser.newContext({ viewport: { width: job.width, height: job.height }, deviceScaleFactor: 1, serviceWorkers: 'block', acceptDownloads: false, javaScriptEnabled: true })
       await context.route('**/*', route => route.abort())

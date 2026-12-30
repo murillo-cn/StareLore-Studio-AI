@@ -1,6 +1,16 @@
 # Guia do StareLore Studio
 
-## Instalar (uma vez)
+## Instalar no Windows
+
+1. Baixe o **Estudio-IA-Instalador** em [Releases](https://github.com/murillo-cn/StareLore-Studio-AI/releases/latest) e abra. Ele ainda não tem assinatura paga: se o Windows avisar, clique em **Mais informações** e em **Executar assim mesmo**.
+2. Na primeira abertura, escolha a pasta dos projetos. Se o Google Drive para computador estiver instalado, ele já aparece na lista.
+3. Na engrenagem, em **Chaves de IA**, cole a chave de um provedor. A tela mostra o passo a passo.
+
+O app baixa as versões novas sozinho e pergunta antes de trocar. As antigas continuam em Releases; para voltar, instale a que quiser. Para mudar de pasta: engrenagem, **Pasta**, **Trocar pasta**.
+
+Já usava o Iniciar? Feche-o, escolha a mesma pasta no app e cole as chaves de novo. Os projetos aparecem como estavam.
+
+## Pelo Iniciar (Mac, ou para mexer no código)
 
 1. Instale o [Node.js LTS](https://nodejs.org) e o [Git](https://git-scm.com).
 2. Baixe o projeto numa pasta comum, **fora do Google Drive** (são milhares de arquivinhos):
@@ -124,7 +134,7 @@ Voltar de versão troca só o programa. Seus projetos ficam como estão.
 
 ## Exportar do Motion
 
-Precisa do [FFmpeg](https://ffmpeg.org) e, uma vez:
+Precisa do [FFmpeg](https://ffmpeg.org) e do Chrome ou do Edge. Sem nenhum dos dois, pelo Iniciar, rode uma vez:
 
 ```bash
 npx playwright install chromium

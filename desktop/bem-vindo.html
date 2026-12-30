@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Estúdio IA</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; font-src 'self'">
+<style>
+@font-face{font-family:Archivo;src:url(programa/dist/assets/archivo.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;place-items:center;padding:60px 24px 40px;background:#0A0A0B;color:#eee;font:14px/1.5 Archivo,system-ui,sans-serif;-webkit-app-region:drag;user-select:none}
+main{width:min(560px,100%);-webkit-app-region:no-drag}h1{margin:0 0 8px;font-size:44px;line-height:1;font-weight:800;font-stretch:75%;text-transform:uppercase}p{margin:0 0 22px;color:#acacac}
+#aviso{padding:12px 14px;border-radius:10px;background:#2a2410;color:#ffd666}#aviso:empty{display:none}
+#lista{display:grid;gap:8px}button{font:inherit;color:inherit;border:0;border-radius:10px;cursor:pointer}button:focus-visible{outline:2px solid #D1FE17;outline-offset:2px}
+.op{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;background:#1b1b1c;text-align:left}.op:hover{background:#242425}.op[aria-checked=true]{box-shadow:inset 0 0 0 1.5px #D1FE17}
+.op i{flex:none;width:16px;height:16px;border:1.5px solid #6d6d6e;border-radius:50%}.op[aria-checked=true] i{border:5px solid #D1FE17}.op span{min-width:0}.op strong{display:block;font-weight:600}.op small{display:block;overflow:hidden;color:#9b9b9c;font-size:12.5px;text-overflow:ellipsis;white-space:nowrap}
+footer{display:flex;gap:8px;margin-top:22px}footer button{height:44px;padding:0 20px;background:#242425}footer button:hover{background:#2f2f30}#usar{flex:1;background:#D1FE17;color:#0A0A0B;font-weight:700}#usar:hover{background:#dcff4d}button:disabled{opacity:.45;cursor:default}
+#erro{margin:14px 0 0;color:#ff8b8b}#erro:empty{display:none}
+</style></head>
+<body><main><h1>Onde guardar seus projetos</h1><p>Imagens, vídeos, prompts e gastos ficam nessa pasta. No Google Drive, eles aparecem em qualquer computador. Suas chaves de IA ficam só neste.</p>
+<p id="aviso" role="status"></p><div id="lista" role="radiogroup" aria-label="Pasta de trabalho"></div>
+<footer><button id="voltar" hidden>Cancelar</button><button id="escolher">Escolher outra pasta</button><button id="usar" disabled>Usar esta pasta</button></footer><p id="erro" role="alert"></p></main>
+<script src="bem-vindo.js"></script></body></html>

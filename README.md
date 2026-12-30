@@ -4,7 +4,7 @@ Produção de imagem e vídeo com IA no seu computador. Cada projeto é uma past
 
 ![Modo Cinema](docs/telas/cinema.png)
 
-**Abrir:** `Iniciar.bat` no Windows, `Iniciar.command` no Mac. Passo a passo no [GUIA.md](GUIA.md).
+**Baixar para Windows:** [instalador em Releases](https://github.com/murillo-cn/StareLore-Studio-AI/releases/latest). No Mac, ou para mexer no código: `Iniciar.command` ou `Iniciar.bat`. Passo a passo no [GUIA.md](GUIA.md).
 
 ![Galeria do projeto](docs/telas/galeria.png)
 

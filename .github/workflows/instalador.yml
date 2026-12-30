@@ -1,0 +1,48 @@
+# Versão nova em main vira instalador do Windows em Releases, depois de instalar e testar o app de verdade.
+name: Instalador
+on:
+  push:
+    branches: [main]
+    paths: [package.json, .github/workflows/instalador.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: instalador
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - id: versao
+        run: |
+          versao=$(node -p "require('./package.json').version")
+          echo "numero=$versao" >> "$GITHUB_OUTPUT"
+          if gh release view "v$versao" >/dev/null 2>&1; then echo "nova=nao" >> "$GITHUB_OUTPUT"; else echo "nova=sim" >> "$GITHUB_OUTPUT"; fi
+      # --ignore-scripts: nenhum pacote baixado executa código durante a instalação.
+      - if: steps.versao.outputs.nova == 'sim'
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+      - if: steps.versao.outputs.nova == 'sim'
+        run: npm run build && node desktop/montar.mjs && npm run --prefix desktop instalador
+      - name: Instala e abre como uma pessoa faria
+        if: steps.versao.outputs.nova == 'sim'
+        shell: pwsh
+        run: |
+          $destino = Join-Path $env:RUNNER_TEMP 'Estudio IA'
+          Start-Process -Wait -FilePath "release/Estudio-IA-Instalador-${{ steps.versao.outputs.numero }}.exe" -ArgumentList "/S /D=$destino"
+          node desktop/teste.mjs (Join-Path $destino 'Estudio IA.exe')
+      - name: Publica
+        if: steps.versao.outputs.nova == 'sim'
+        run: |
+          versao=${{ steps.versao.outputs.numero }}
+          node -e "const t=require('fs').readFileSync('CHANGELOG.md','utf8'),i=t.indexOf('\n## $versao '),f=t.indexOf('\n## ',i+4);if(i<0)process.exit(1);console.log(t.slice(t.indexOf('\n',i+1),f<0?undefined:f).trim()+'\n\nBaixe **Estudio-IA-Instalador-$versao.exe** e abra. O instalador ainda não tem assinatura paga: se o Windows avisar, clique em Mais informações e em Executar assim mesmo.')" > notas.md
+          gh release create "v$versao" --target "$GITHUB_SHA" --title "Estúdio IA $versao" --notes-file notas.md "release/Estudio-IA-Instalador-$versao.exe" "release/Estudio-IA-Instalador-$versao.exe.blockmap" release/latest.yml

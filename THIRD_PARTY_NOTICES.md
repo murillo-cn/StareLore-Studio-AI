@@ -6,6 +6,7 @@ The root MIT License applies to original OnunSpace code. It does not change the 
 
 - **OnunSpace** (https://github.com/onunbeai/OnunSpace), MIT: base do servidor, canvas, motion e MCP. A licença original está em [LICENSE](LICENSE).
 - **OpenStudio** (https://github.com/code-with-antonio/open-studio), MIT, © 2026 Antonio Erdeljac: opções de cinema e movimentos em `src/features/studio/options.ts`, imagens em `public/arte/` e referência de paleta. Texto em [licencas/OpenStudio.txt](licencas/OpenStudio.txt).
+- **Electron** (https://github.com/electron/electron), **electron-builder** e **electron-updater** (https://github.com/electron-userland/electron-builder), MIT: aplicativo e instalador do Windows. As licenças do Electron e do Chromium vão junto na pasta instalada.
 - **genmedia-mcp** (https://github.com/Hikhakk/genmedia-mcp), MIT: referência para o formato da estimativa de custo.
 
 O StareLore Studio não tem vínculo com Higgsfield, Magnific, Onun ou OpenStudio.

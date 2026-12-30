@@ -4,6 +4,7 @@ dist/
 dist-*/
 build/
 release/
+desktop/programa/
 coverage/
 *.tsbuildinfo
 
