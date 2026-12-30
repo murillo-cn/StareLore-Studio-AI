@@ -4,12 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { createEmptyMotionScene } from '../shared/emptyMotion.js';
-import { CATEGORIES, DEFAULT_NAMING, NO_CLIENT } from '../shared/studio.js';
+import { CATEGORIES, DEFAULT_NAMING, NO_CLIENT, clientColor, type FileStatus } from '../shared/studio.js';
 import { HttpError } from './errors.js';
 import { ProjectStore, identifier, projectSchema, type ProjectDocument } from './store.js';
 
 const CONFIG = '.estudio';
-const infoSchema = z.object({ id: identifier, folderName: z.string(), createdAt: z.string(), naming: z.string().max(200).default(DEFAULT_NAMING) });
+const infoSchema = z.object({ id: identifier, folderName: z.string(), createdAt: z.string(), naming: z.string().max(200).default(DEFAULT_NAMING), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().catch(undefined), pinned: z.boolean().optional().catch(undefined), spaceStatus: z.record(z.string(), z.enum(['none', 'review', 'progress', 'approved', 'rejected'])).optional().catch(undefined) });
 type Info = z.infer<typeof infoSchema>;
 export interface ProjectFolder { id: string; name: string; client: string; path: string; config: string; info: Info; spaces: string[] }
 
@@ -158,9 +158,19 @@ export class WorkspaceStore extends ProjectStore {
     this.scan();
     return this.get(id);
   }
-  async updateProject(id: string, change: { name?: string; client?: string; naming?: string }) {
-    const project = this.project(id);
-    if (change.naming !== undefined) writeJson(join(project.config, 'projeto.json'), { ...project.info, naming: change.naming });
+  /** Cor, fixado e status dos Spaces ficam em `projeto.json`, junto da pasta. */
+  updateInfo(id: string, change: { naming?: string; color?: string; pinned?: boolean; spaceStatus?: Record<string, FileStatus> }) {
+    const project = this.project(id), kept = Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined));
+    if (!Object.keys(kept).length) return project;
+    // Lê do disco para não desfazer o que outra janela acabou de salvar.
+    const file = join(project.config, 'projeto.json'), current = infoSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+    writeJson(file, { ...current, ...kept, ...(change.spaceStatus ? { spaceStatus: { ...current.spaceStatus, ...change.spaceStatus } } : {}) });
+    this.scan();
+    return this.project(project.id);
+  }
+  color(project: ProjectFolder) { return project.info.color ?? clientColor(project.client); }
+  async updateProject(id: string, change: { name?: string; client?: string; naming?: string; color?: string; pinned?: boolean }) {
+    const project = this.updateInfo(id, { naming: change.naming, color: change.color, pinned: change.pinned });
     const name = change.name === undefined ? project.name : folderName(change.name);
     const client = change.client === undefined ? project.client : this.createClient(change.client);
     const target = join(this.clientsDirectory, client, name);
@@ -179,6 +189,14 @@ export class WorkspaceStore extends ProjectStore {
     try { await rename(project.path, target); } catch { throw new HttpError(409, 'A pasta está em uso. Feche os arquivos do projeto e tente de novo.', 'folder_busy'); }
     this.scan();
     return target;
+  }
+  /** Tira um projeto da Lixeira. Se o nome já foi reutilizado, volta com um número. */
+  restoreProject(source: string, client: string, name: string) {
+    const owner = this.createClient(client), parent = join(this.clientsDirectory, owner), taken = new Set(directories(parent).map(item => item.toLowerCase())), base = folderName(name);
+    let final = base; for (let index = 2; taken.has(final.toLowerCase()); index++) final = `${base} ${index}`;
+    try { renameSync(source, join(parent, final)); } catch { throw new HttpError(409, 'A pasta está em uso. Feche os arquivos dela e tente de novo.', 'folder_busy'); }
+    this.scan(true);
+    return [...this.folders.values()].find(item => item.path === join(parent, final))!;
   }
   override async discard(id: string) { if (this.has(id)) await this.trashProject(id); }
 }

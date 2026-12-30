@@ -1,17 +1,19 @@
 import { createWriteStream } from 'node:fs';
-import { copyFile, link, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, link, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, extname, join, sep } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
-import { CATEGORIES, fileUrl, parseFileUrl, slug, titleFromPrompt, type Category, type Cost, type GenerationRecord, type StudioFile, type StudioProject } from '../shared/studio.js';
+import { CATEGORIES, LIBRARY_KINDS, NO_CLIENT, fileUrl, parseFileUrl, slug, titleFromPrompt, type Category, type Cost, type GenerationRecord, type StudioFile, type StudioProject, type StudioSpace, type TrashItem } from '../shared/studio.js';
 import { HttpError } from './errors.js';
 import { folderName, type ProjectFolder, type WorkspaceStore } from './workspace.js';
 
 const KINDS: Record<string, StudioFile['kind']> = { '.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.webp': 'image', '.gif': 'image', '.mp4': 'video', '.webm': 'video', '.mov': 'video', '.mp3': 'audio', '.wav': 'audio', '.m4a': 'audio', '.ogg': 'audio', '.aac': 'audio', '.flac': 'audio' };
 const MAX_FILE = 2 * 1024 ** 3;
-const noteSchema = z.object({ favorite: z.boolean().optional(), status: z.enum(['none', 'review', 'progress', 'approved', 'rejected']).optional(), generation: z.string().optional() });
+const noteSchema = z.object({ favorite: z.boolean().optional(), status: z.enum(['none', 'review', 'progress', 'approved', 'rejected']).optional(), generation: z.string().optional(), tags: z.array(z.string().max(40)).max(20).optional(), library: z.enum(LIBRARY_KINDS).optional() });
+const trashSchema = z.object({ path: z.string(), kind: z.enum(['file', 'project']), projectId: z.string(), client: z.string(), project: z.string(), name: z.string(), original: z.string().optional(), deletedAt: z.string(), note: noteSchema.optional() });
+type TrashEntry = z.infer<typeof trashSchema>;
 type Notes = Record<string, z.infer<typeof noteSchema>>;
 
 export function mediaExtension(bytes: Uint8Array) {
@@ -78,15 +80,16 @@ export class Library {
     const project = this.store.project(projectId);
     const [notes, records, paths] = await Promise.all([this.notes(project), this.records(project.id), Promise.all(CATEGORIES.map(category => this.walk(join(project.path, category), category)))]);
     const byId = new Map(records.map(record => [record.id, record])), byShort = new Map(records.map(record => [record.id.slice(0, 8), record]));
-    const items = await Promise.all(paths.flat().map(async (path): Promise<StudioFile | null> => {
-      const info = await stat(join(project.path, ...path.split('/'))).catch(() => null);
-      if (!info) return null;
-      const name = basename(path), note = notes[path] ?? {}, parts = path.split('/');
-      // Arquivo movido pelo Explorer: o id curto no nome ainda leva à geração certa.
-      const generation = byId.get(note.generation ?? '') ?? byShort.get(/_([a-f0-9]{8})(?:-\d+)?(?: \d+)?\.\w+$/.exec(name)?.[1] ?? '');
-      return { path, name, url: fileUrl(project.id, path), category: parts[0] as Category, ...(parts.length > 2 ? { folder: parts.slice(1, -1).join('/') } : {}), kind: KINDS[extname(name).toLowerCase()], bytes: info.size, createdAt: generation?.createdAt ?? info.mtime.toISOString(), favorite: note.favorite ?? false, status: note.status ?? 'none', projectId: project.id, projectName: project.name, client: project.client, ...(generation ? { generation } : {}) };
-    }));
+    const items = await Promise.all(paths.flat().map(path => this.describe(project, path, notes[path] ?? {}, (id, short) => byId.get(id) ?? byShort.get(short))));
     return items.filter(item => item !== null).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.name.localeCompare(b.name));
+  }
+  private async describe(project: ProjectFolder, path: string, note: Notes[string], find: (id: string, short: string) => GenerationRecord | undefined): Promise<StudioFile | null> {
+    const info = await stat(join(project.path, ...path.split('/'))).catch(() => null);
+    if (!info) return null;
+    const name = basename(path), parts = path.split('/');
+    // Arquivo movido pelo Explorer: o id curto no nome ainda leva à geração certa.
+    const generation = find(note.generation ?? '', shortId(name));
+    return { path, name, url: fileUrl(project.id, path), category: parts[0] as Category, ...(parts.length > 2 ? { folder: parts.slice(1, -1).join('/') } : {}), kind: KINDS[extname(name).toLowerCase()], bytes: info.size, createdAt: generation?.createdAt ?? info.mtime.toISOString(), favorite: note.favorite ?? false, status: note.status ?? 'none', tags: note.tags ?? [], ...(note.library ? { library: note.library } : {}), projectId: project.id, projectName: project.name, client: project.client, ...(generation ? { generation } : {}) };
   }
   async allFiles() { return (await Promise.all(this.store.projects().map(project => this.files(project.id)))).flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
 
@@ -130,14 +133,22 @@ export class Library {
   }
   private subfolder(folder?: string) { return folder?.trim() ? folder.split('/').slice(0, 3).map(folderName) : []; }
   async file(projectId: string, path: string) {
-    const item = (await this.files(projectId)).find(file => file.path === path);
+    // Só este arquivo: mover ou marcar centenas não pode reler o projeto inteiro a cada um.
+    const { project } = this.locate(projectId, path), note = (await this.notes(project))[path] ?? {}, short = shortId(basename(path));
+    let record = note.generation ? await this.record(project.id, note.generation).catch(() => null) : null;
+    if (!record && short) { const match = (await readdir(join(project.config, 'geracoes')).catch(() => [])).find(name => name.startsWith(short) && /^[a-f0-9-]{36}\.json$/.test(name)); if (match) record = await this.record(project.id, match.slice(0, -5)); }
+    const item = await this.describe(project, path, note, () => record ?? undefined);
     if (!item) throw new HttpError(404, 'Arquivo não encontrado.', 'file_not_found');
     return item;
   }
 
-  async annotate(projectId: string, path: string, change: { favorite?: boolean; status?: StudioFile['status'] }) {
-    const { project } = await this.open(projectId, path);
-    await this.changeNotes(project, notes => { notes[path] = { ...notes[path], ...change }; });
+  async annotate(projectId: string, path: string, change: { favorite?: boolean; status?: StudioFile['status']; tags?: string[]; library?: StudioFile['library'] | null }) {
+    const { project } = await this.open(projectId, path), { library, tags, ...plain } = change;
+    await this.changeNotes(project, notes => {
+      const next = { ...notes[path], ...plain, ...(tags ? { tags: [...new Set(tags.map(tag => tag.trim()).filter(Boolean))] } : {}), ...(library ? { library } : {}) };
+      if (library === null) delete next.library;
+      notes[path] = next;
+    });
     return this.file(projectId, path);
   }
   /** Copia ou move, dentro do projeto ou para outro, levando as anotações e o prompt junto. */
@@ -148,7 +159,7 @@ export class Library {
     const folders = target.folder === undefined ? current.slice(1, -1) : this.subfolder(target.folder);
     const extension = extname(absolute), name = target.name === undefined ? basename(path) : folderName(target.name.replace(new RegExp(`\\${extension}$`, 'i'), '')) + extension;
     if (move && destination.id === project.id && [category, ...folders, name].join('/') === path) return this.file(projectId, path);
-    const note = (await this.notes(project))[path], original = (await this.files(project.id)).find(file => file.path === path);
+    const note = (await this.notes(project))[path], original = await this.file(project.id, path).catch(() => null);
     const placed = await this.place(absolute, join(destination.path, category, ...folders), name, move);
     if (move && await stat(absolute).catch(() => null)) throw new HttpError(409, 'O arquivo está em uso por outro programa. A cópia foi feita, mas o original continua no lugar.', 'file_busy');
     const next = [category, ...folders, placed].join('/');
@@ -161,9 +172,124 @@ export class Library {
   }
   async trash(projectId: string, path: string) {
     const { absolute, project } = await this.open(projectId, path);
-    await this.place(absolute, join(this.store.directory, 'Lixeira', project.client, project.name), basename(path));
+    const note = (await this.notes(project))[path], original = await this.file(project.id, path).catch(() => null);
+    const placed = await this.place(absolute, join(this.store.directory, 'Lixeira', project.client, project.name), basename(path));
+    await this.remember({ path: ['Lixeira', project.client, project.name, placed].join('/'), kind: 'file', projectId: project.id, client: project.client, project: project.name, name: basename(path), original: path, deletedAt: new Date().toISOString(), note: { ...note, ...(original?.generation ? { generation: original.generation.id } : {}) } });
     await this.changeNotes(project, notes => { delete notes[path]; });
     return { ok: true };
+  }
+
+  // ----------------------------------------------------------------- pastas
+  /** Uma pasta do projeto reúne `Imagens/X`, `Videos/X`… numa coisa só. */
+  async folders(projectId: string) {
+    const project = this.store.project(projectId), found = new Set<string>();
+    const visit = async (root: string, prefix: string[]): Promise<void> => {
+      if (prefix.length >= 3) return;
+      for (const entry of await readdir(root, { withFileTypes: true }).catch(() => [])) if (entry.isDirectory() && !entry.name.startsWith('.')) { const next = [...prefix, entry.name]; found.add(next.join('/')); await visit(join(root, entry.name), next); }
+    };
+    await Promise.all(CATEGORIES.map(category => visit(join(project.path, category), [])));
+    return [...found].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }
+  async createFolder(projectId: string, name: string) {
+    const project = this.store.project(projectId), parts = this.subfolder(name);
+    if (!parts.length) throw new HttpError(400, 'Escolha um nome para a pasta.', 'invalid_name');
+    // As outras categorias ganham a pasta quando o primeiro arquivo chegar.
+    await mkdir(join(project.path, 'Imagens', ...parts), { recursive: true });
+    return { folder: parts.join('/') };
+  }
+  async renameFolder(projectId: string, from: string, to: string) {
+    const source = this.subfolder(from), target = this.subfolder(to);
+    if (!source.length || !target.length) throw new HttpError(400, 'Escolha um nome para a pasta.', 'invalid_name');
+    if (source.join('/') === target.join('/')) return { folder: target.join('/') };
+    if (`${target.join('/')}/`.startsWith(`${source.join('/')}/`)) throw new HttpError(400, 'Uma pasta não pode ir para dentro dela mesma.', 'invalid_name');
+    const inner = (await this.folders(projectId)).filter(item => item.startsWith(`${source.join('/')}/`));
+    if (inner.some(item => target.length + item.split('/').length - source.length > 3)) throw new HttpError(400, 'Use no máximo 3 níveis de pasta.', 'invalid_name');
+    await this.createFolder(projectId, target.join('/'));
+    for (const file of await this.inFolder(projectId, source)) await this.transfer(projectId, file.path, { folder: [...target, ...file.path.split('/').slice(1 + source.length, -1)].join('/') }, true);
+    await this.dropEmpty(projectId, source);
+    return { folder: target.join('/') };
+  }
+  /** Os arquivos vão para a Lixeira e podem voltar; só pastas vazias são removidas. */
+  async trashFolder(projectId: string, name: string) {
+    const parts = this.subfolder(name);
+    if (!parts.length) throw new HttpError(400, 'Pasta inválida.', 'invalid_name');
+    const files = await this.inFolder(projectId, parts);
+    for (const file of files) await this.trash(projectId, file.path);
+    await this.dropEmpty(projectId, parts);
+    return { files: files.length };
+  }
+  private async inFolder(projectId: string, parts: string[]) { return (await this.files(projectId)).filter(file => `${file.folder ?? ''}/`.startsWith(`${parts.join('/')}/`)); }
+  private async dropEmpty(projectId: string, parts: string[]) {
+    const project = this.store.project(projectId);
+    const clear = async (path: string): Promise<void> => {
+      for (const entry of await readdir(path, { withFileTypes: true }).catch(() => [])) if (entry.isDirectory()) await clear(join(path, entry.name));
+      // `rmdir` recusa pasta com conteúdo: um arquivo que o app não conhece fica onde está.
+      await rmdir(path).catch(() => undefined);
+    };
+    for (const category of CATEGORIES) await clear(join(project.path, category, ...parts));
+  }
+
+  // ---------------------------------------------------------------- lixeira
+  private get trashIndex() { return join(this.store.directory, 'Lixeira', '.indice.json'); }
+  private async trashEntries(): Promise<TrashEntry[]> {
+    try { const raw = JSON.parse(await readFile(this.trashIndex, 'utf8')) as unknown[]; return raw.flatMap(item => { const parsed = trashSchema.safeParse(item); return parsed.success ? [parsed.data] : []; }); } catch { return []; }
+  }
+  private changeTrash(change: (items: TrashEntry[]) => TrashEntry[]) { return this.exclusive('trash', async () => this.writeJson(this.trashIndex, change(await this.trashEntries()))); }
+  private remember(entry: TrashEntry) { return this.changeTrash(items => [entry, ...items.filter(item => item.path !== entry.path)]); }
+  async trashProject(id: string) {
+    const project = this.store.project(id), target = await this.store.trashProject(id);
+    await this.remember({ path: ['Lixeira', 'Projetos', basename(target)].join('/'), kind: 'project', projectId: project.id, client: project.client, project: project.name, name: project.name, deletedAt: new Date().toISOString() });
+    return target;
+  }
+  /** Lista o que existe de verdade na pasta. O índice só diz de onde cada coisa veio. */
+  private async trashContents(): Promise<TrashEntry[]> {
+    const root = join(this.store.directory, 'Lixeira'), known = new Map((await this.trashEntries()).map(entry => [entry.path, entry])), found: TrashEntry[] = [];
+    const list = async (path: string) => (await readdir(path, { withFileTypes: true }).catch(() => [])).filter(entry => !entry.name.startsWith('.'));
+    for (const client of await list(root)) if (client.isDirectory()) for (const project of await list(join(root, client.name))) {
+      if (!project.isDirectory()) continue;
+      const path = ['Lixeira', client.name, project.name].join('/'), absolute = join(root, client.name, project.name), date = async (target: string) => (await stat(target).catch(() => null))?.mtime.toISOString() ?? new Date(0).toISOString();
+      if (client.name === 'Projetos' && (known.get(path)?.kind === 'project' || await stat(join(absolute, '.estudio')).catch(() => null))) {
+        const name = project.name.replace(/ \d{4}-\d\d-\d\d-\d\d-\d\d-\d\d$/, ''), split = name.indexOf(' - ');
+        found.push(known.get(path) ?? { path, kind: 'project', projectId: '', client: split > 0 ? name.slice(0, split) : NO_CLIENT, project: split > 0 ? name.slice(split + 3) : name, name: split > 0 ? name.slice(split + 3) : name, deletedAt: await date(absolute) });
+        continue;
+      }
+      for (const file of await list(absolute)) if (file.isFile() && KINDS[extname(file.name).toLowerCase()]) found.push(known.get(`${path}/${file.name}`) ?? { path: `${path}/${file.name}`, kind: 'file', projectId: '', client: client.name, project: project.name, name: file.name, deletedAt: await date(join(absolute, file.name)) });
+    }
+    return found.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  }
+  async trashList(): Promise<TrashItem[]> {
+    return Promise.all((await this.trashContents()).map(async entry => {
+      const id = Buffer.from(entry.path).toString('base64url'), base = { id, kind: entry.kind, name: entry.name, client: entry.client, project: entry.project, deletedAt: entry.deletedAt };
+      if (entry.kind === 'project') return base;
+      const info = await stat(join(this.store.directory, ...entry.path.split('/'))).catch(() => null);
+      return { ...base, ...(info ? { bytes: info.size } : {}), media: KINDS[extname(entry.path).toLowerCase()], url: `/api/studio/trash/${id}` };
+    }));
+  }
+  /** O id só vale se estiver na listagem; nunca vira caminho direto. */
+  private async trashEntry(id: string) {
+    const entry = (await this.trashContents()).find(item => Buffer.from(item.path).toString('base64url') === id);
+    if (!entry) throw new HttpError(404, 'Isso não está mais na Lixeira.', 'file_not_found');
+    return { entry, absolute: join(this.store.directory, ...entry.path.split('/')) };
+  }
+  async openTrash(id: string) {
+    const { entry, absolute } = await this.trashEntry(id);
+    if (entry.kind !== 'file') throw new HttpError(404, 'Arquivo não encontrado.', 'file_not_found');
+    return absolute;
+  }
+  async restore(id: string) {
+    const { entry, absolute } = await this.trashEntry(id);
+    if (entry.kind === 'project') {
+      const project = this.store.restoreProject(absolute, entry.client, entry.project);
+      await this.changeTrash(items => items.filter(item => item.path !== entry.path));
+      return { projectId: project.id };
+    }
+    const project = this.store.projects().find(item => item.id === entry.projectId) ?? this.store.projects().find(item => item.client === entry.client && item.name === entry.project);
+    if (!project) throw new HttpError(409, `O projeto ${entry.project} não existe mais. Restaure o projeto primeiro.`, 'project_not_found');
+    const kind = KINDS[extname(entry.path).toLowerCase()], parts = entry.original?.split('/') ?? [kind === 'video' ? 'Videos' : kind === 'audio' ? 'Audios' : 'Imagens', entry.name];
+    const placed = await this.place(absolute, join(project.path, ...parts.slice(0, -1)), parts.at(-1)!), path = [...parts.slice(0, -1), placed].join('/');
+    if (entry.note) await this.changeNotes(project, notes => { notes[path] = entry.note!; });
+    await this.changeTrash(items => items.filter(item => item.path !== entry.path));
+    return { projectId: project.id, path };
   }
 
   // ---------------------------------------------------------------- gerações
@@ -215,12 +341,15 @@ export class Library {
 
   // ---------------------------------------------------------------- resumo
   async summary(project: ProjectFolder): Promise<StudioProject> {
-    const [files, records] = await Promise.all([this.files(project.id), this.records(project.id)]);
+    const [files, records, folders] = await Promise.all([this.files(project.id), this.records(project.id), this.folders(project.id)]);
     const count = (kind: StudioFile['kind']) => files.filter(file => file.kind === kind && file.category !== 'Referencias').length;
     const cover = files.find(file => file.favorite && file.kind !== 'audio') ?? files.find(file => file.kind !== 'audio' && file.category !== 'Referencias') ?? files.find(file => file.kind !== 'audio');
     const total = sumCosts(records);
-    const spaces = await Promise.all(project.spaces.map(async id => ({ id, name: (await this.store.get(id).catch(() => null))?.name ?? 'Space' })));
-    return { id: project.id, name: project.name, client: project.client, folder: project.path, updatedAt: files[0]?.createdAt ?? project.info.createdAt, naming: project.info.naming, images: count('image'), videos: count('video'), audios: count('audio'), ...(cover ? { cover: { url: cover.url, kind: cover.kind as 'image' | 'video' } } : {}), ...total, spaces };
+    const spaces = await Promise.all(project.spaces.map(async (id): Promise<StudioSpace> => {
+      const document = await this.store.get(id).catch(() => null), media = document?.nodes.filter(node => node.media && ['image', 'video', 'reference'].includes(node.kind)).at(-1);
+      return { id, name: document?.name ?? 'Space', updatedAt: document?.updatedAt ?? project.info.createdAt, status: project.info.spaceStatus?.[id] ?? 'none', nodes: document?.nodes.length ?? 0, ...(media?.media ? { cover: { url: media.media, kind: media.kind === 'video' ? 'video' as const : 'image' as const } } : {}) };
+    }));
+    return { id: project.id, name: project.name, client: project.client, folder: project.path, updatedAt: files[0]?.createdAt ?? project.info.createdAt, naming: project.info.naming, images: count('image'), videos: count('video'), audios: count('audio'), ...(cover ? { cover: { url: cover.url, kind: cover.kind as 'image' | 'video' } } : {}), ...total, spaces, color: this.store.color(project), pinned: project.info.pinned ?? false, folders };
   }
   async costs() {
     const rows = await Promise.all(this.store.projects().map(async project => (await this.records(project.id)).filter(record => record.status === 'pronto' && record.cost).map(record => ({ id: record.id, projectId: project.id, project: project.name, client: project.client, title: record.title, version: record.version, model: record.model, provider: record.provider, kind: record.kind, createdAt: record.createdAt, outputs: record.files.length, ...record.cost as Cost }))));
@@ -243,4 +372,5 @@ export function sumCosts(records: GenerationRecord[]) {
   const paid = records.filter(record => record.status === 'pronto');
   return { credits: round(paid.reduce((sum, record) => sum + (record.cost?.credits ?? 0), 0)), usd: round(paid.reduce((sum, record) => sum + (record.cost?.usd ?? 0), 0)) };
 }
+const shortId = (name: string) => /_([a-f0-9]{8})(?:-\d+)?(?: \d+)?\.\w+$/.exec(name)?.[1] ?? '';
 const round = (value: number) => Math.round(value * 10000) / 10000;

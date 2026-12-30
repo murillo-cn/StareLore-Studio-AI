@@ -97,6 +97,8 @@ export function createApp(options: AppOptions = {}) {
       if (method === 'GET' && path === '/api/health') return json(response, 200, { status: 'ok', runtime: 'local', version: VERSION, persistence: 'filesystem', mcp: 'stdio', render: 'chromium-ffmpeg', capabilities: ['project-revisions', 'project-folders', 'portable-zip-backups', 'portable-onun-projects', 'backup-restore', 'atomic-batch', 'canvas-graph', 'scene-layers', 'keyframe-timeline', 'custom-html-css-gsap', 'asset-import', 'provider-generation', 'render-queue'], limits: { projectBytes: 20000000, nodes: 1000, layers: 200, batchOperations: 200, concurrentGeneration: 8, queuedRenders: 4 } });
       if (method === 'GET' && path === '/api/mcp/config') return json(response, 200, { mcpServers: { 'starelore-studio': { command: process.execPath, args: ['--import', import.meta.resolve('tsx'), fileURLToPath(new URL('./mcp.ts', import.meta.url))], env: { ONUN_RUNTIME_URL: `http://127.0.0.1:${process.env.ONUN_PORT || 4318}` } } } });
       if (path.startsWith('/api/studio/')) { const result = await studio(request, url); if (result) return json(response, result.status, result.body); }
+      const trashed = method === 'GET' && /^\/api\/studio\/trash\/([A-Za-z0-9_-]+)$/.exec(path);
+      if (trashed) { const file = await library.openTrash(trashed[1]); response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox"); return await serveFile(request, response, file); }
       if (method === 'GET' && path.includes('/files/')) {
         const target = parseFileUrl(path);
         if (!target) throw new HttpError(404, 'Arquivo não encontrado.', 'file_not_found');
