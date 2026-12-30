@@ -1,7 +1,7 @@
 {
   "name": "estudio-ia-desktop",
   "productName": "Estudio IA",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "description": "Estúdio de criação com IA no seu computador",
@@ -44,6 +44,7 @@
       "main.mjs",
       "servidor.mjs",
       "pastas.mjs",
+      "atualizacao.mjs",
       "preload.cjs",
       "bem-vindo.html",
       "bem-vindo.js",

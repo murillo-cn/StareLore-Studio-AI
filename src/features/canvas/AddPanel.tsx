@@ -6,12 +6,13 @@ type Entry={id:string;title:string;category:string;icon:IconName;color:string;ki
 const media:Entry[]=[{id:'upload',title:'Carregar',category:'Do computador',icon:'upload',color:''},{id:'library',title:'Recursos',category:'Deste Space',icon:'folder',color:''}];
 const nodes:Entry[]=[{id:'image',kind:'image',title:'Gerar imagem',category:'Imagem',icon:'generate-image',color:'blue'},{id:'video',kind:'video',title:'Gerar vídeo',category:'Vídeo',icon:'video',color:'green'},{id:'motion',kind:'motion',title:'Motion',category:'Motion',icon:'motion',color:'pink'},{id:'text',kind:'text',title:'Texto',category:'Utilidades',icon:'text',color:'purple'}];
 const plain=(value:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-/** Com `at`, abre no ponteiro; sem ele, encostado na barra de ferramentas. */
-export function AddPanel({at,onAdd,onUpload,onClose,onLibrary}:{at?:{x:number;y:number};onAdd:(kind:NodeKind)=>void;onUpload:()=>void;onClose:()=>void;onLibrary:()=>void}){
+/** `connecting`: puxando de uma saída (`out`), arquivo não recebe ligação; de uma entrada, pode ser um arquivo enviado.
+ *  Com `at`, abre no ponteiro; sem ele, encostado na barra de ferramentas. */
+export function AddPanel({at,connecting,onAdd,onUpload,onClose,onLibrary}:{at?:{x:number;y:number};connecting?:'in'|'out';onAdd:(kind:NodeKind)=>void;onUpload:()=>void;onClose:()=>void;onLibrary:()=>void}){
  const{t}=useI18n();const[query,setQuery]=useState('');const[filter,setFilter]=useState('Todos');const[active,setActive]=useState(0);
  const panel=useRef<HTMLElement>(null);const search=useRef<HTMLInputElement>(null);const[place,setPlace]=useState<React.CSSProperties>();
  const matches=(entry:Entry)=>plain(`${t(entry.title)} ${t(entry.category)}`).includes(plain(query.trim()));
- const shownMedia=filter==='Todos'?media.filter(matches):[],shownNodes=nodes.filter(entry=>(filter==='Todos'||entry.category===filter)&&matches(entry)),shown=[...shownMedia,...shownNodes],current=Math.min(active,shown.length-1);
+ const shownMedia=filter==='Todos'?media.filter(entry=>(!connecting||connecting==='in'&&entry.id==='upload')&&matches(entry)):[],shownNodes=nodes.filter(entry=>(filter==='Todos'||entry.category===filter)&&matches(entry)),shown=[...shownMedia,...shownNodes],current=Math.min(active,shown.length-1);
  const x=at?.x,y=at?.y;
  useLayoutEffect(()=>{
   if(x===undefined||y===undefined)return;const element=panel.current!,area=element.parentElement!;

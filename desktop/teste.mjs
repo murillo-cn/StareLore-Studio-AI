@@ -20,7 +20,7 @@ try {
   await tela.getByRole('radio', { name: 'Google Drive' }).click(); assert.match(await tela.locator('.op[aria-checked=true] small').innerText(), /Meu Drive.Estudio IA$/); await foto(tela, 'app-1-pasta');
   await tela.getByRole('button', { name: 'Usar esta pasta' }).click(); await tela.getByText('Crie o primeiro projeto').waitFor({ timeout: 30000 }); await foto(tela, 'app-2-inicio');
   assert.equal(JSON.parse(readFileSync(arquivo, 'utf8')).path, pasta); assert.ok(existsSync(join(pasta, 'Clientes', 'Sem cliente', 'Projeto pessoal', 'Imagens')));
-  assert.deepEqual(await tela.evaluate(() => [typeof window.require, typeof window.process, Object.keys(window.estudioApp)]), ['undefined', 'undefined', ['trocarPasta']]);
+  assert.deepEqual(await tela.evaluate(() => [typeof window.require, typeof window.process, Object.keys(window.estudioApp)]), ['undefined', 'undefined', ['trocarPasta', 'procurarAtualizacao']]);
   // O MCP do aplicativo responde usando o próprio executável.
   const { mcpServers } = await tela.evaluate(() => fetch('/api/mcp/config').then(resposta => resposta.json())), { command, args, env } = mcpServers['starelore-studio'];
   const pedido = [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'teste', version: '1' } } }, { jsonrpc: '2.0', method: 'notifications/initialized' }, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'studio_overview', arguments: {} } }];

@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.8.0 (2026-12-30)
+
+- Fio solto no vazio abre o menu e o bloco nasce ligado; o app pergunta antes de atualizar, com Lembrar depois
+
 ## 1.7.0 (2026-12-30)
 
 - Aplicativo para Windows com instalador: escolhe a pasta na primeira abertura, acha o Google Drive e se atualiza sozinho

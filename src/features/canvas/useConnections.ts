@@ -2,8 +2,8 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import type {PointerEvent as ReactPointerEvent,RefObject} from 'react';
 import type {CanvasNode,Project} from '../../../shared/project';
 
-type Direction='in'|'out';
-type Port={nodeId:string;direction:Direction};
+export type Direction='in'|'out';
+export type Port={nodeId:string;direction:Direction};
 type Point={x:number;y:number};
 export type ConnectionDraft=Port&{point:Point;hoveredId:string|null;dragging:boolean};
 
@@ -11,19 +11,21 @@ export function portPosition(node:CanvasNode,direction:Direction):Point{
  return {x:direction==='out'?node.x+node.width+23:node.x-23,y:node.y+125};
 }
 
-export function useConnections({areaRef,nodes,edges,view,onUpdate}:{
+export function useConnections({areaRef,nodes,edges,view,onUpdate,onDrop}:{
  areaRef:RefObject<HTMLDivElement|null>;
  nodes:CanvasNode[];
  edges:Project['edges'];
  view:{x:number;y:number;scale:number};
  onUpdate:(updater:(project:Project)=>Project)=>void;
+ /** Fio solto no vazio: quem recebe abre o menu de blocos ali. */
+ onDrop:(from:Port,client:Point)=>void;
 }){
  const[draft,setDraft]=useState<ConnectionDraft|null>(null);
  const active=useRef<ConnectionDraft|null>(null);
  const pressed=useRef<(Port&{x:number;y:number;pointerId:number;moved:boolean})|null>(null);
  const suppressClick=useRef(false);
  const clickReset=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- const latest=useRef({nodes,edges,view,onUpdate});latest.current={nodes,edges,view,onUpdate};
+ const latest=useRef({nodes,edges,view,onUpdate,onDrop});latest.current={nodes,edges,view,onUpdate,onDrop};
  const display=useCallback((next:ConnectionDraft|null)=>{active.current=next;setDraft(next);},[]);
  const cancel=useCallback(()=>{pressed.current=null;display(null);},[display]);
  const valid=useCallback((from:Port,to:Port)=>{
@@ -83,7 +85,13 @@ export function useConnections({areaRef,nodes,edges,view,onUpdate}:{
    clearTimeout(clickReset.current);
    clickReset.current=setTimeout(()=>{suppressClick.current=false;},0);
    const hit=hitPort(event.clientX,event.clientY);
-   if(hit)commit(down,hit);
+   const from:Port={nodeId:down.nodeId,direction:down.direction};
+   if(hit)commit(from,hit);
+   else{
+    const element=document.elementFromPoint(event.clientX,event.clientY),over=element?.closest<HTMLElement>('.canvas-node[data-node-id]')?.dataset.nodeId;
+    if(over)commit(from,{nodeId:over,direction:down.direction==='out'?'in':'out'});
+    else if(element&&areaRef.current?.contains(element)&&!element.closest('button,.canvas-tools,.canvas-bottom'))latest.current.onDrop(from,{x:event.clientX,y:event.clientY});
+   }
    display(null);
   };
   const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')cancel();};

@@ -6,7 +6,7 @@
 2. Na primeira abertura, escolha a pasta dos projetos. Se o Google Drive para computador estiver instalado, ele já aparece na lista.
 3. Na engrenagem, em **Chaves de IA**, cole a chave de um provedor. A tela mostra o passo a passo.
 
-O app baixa as versões novas sozinho e pergunta antes de trocar. As antigas continuam em Releases; para voltar, instale a que quiser. Para mudar de pasta: engrenagem, **Pasta**, **Trocar pasta**.
+Quando sai uma versão nova, o app pergunta: **Atualizar agora** ou **Lembrar depois**. Para olhar na hora: engrenagem, **Procurar atualização**. As antigas continuam em Releases; para voltar, instale a que quiser. Para mudar de pasta: engrenagem, **Pasta**, **Trocar pasta**.
 
 Já usava o Iniciar? Feche-o, escolha a mesma pasta no app e cole as chaves de novo. Os projetos aparecem como estavam.
 
@@ -75,7 +75,7 @@ Quem já usava a pasta `StareLore Studio` continua nela.
 | Imagem | Keyframes, personagens, cenários |
 | Vídeo | Texto ou imagem para vídeo, com movimento de câmera pronto |
 | Cinema | Gênero, câmera, lente, abertura, luz e movimento |
-| Space | Canvas de blocos conectados. Um projeto pode ter vários. Botão direito, duplo clique ou `N` adiciona um bloco onde está o ponteiro |
+| Space | Canvas de blocos conectados. Um projeto pode ter vários. Botão direito, duplo clique ou `N` adiciona um bloco onde está o ponteiro; puxar o fio de um bloco e soltar no vazio adiciona já ligado |
 | Motion | Texto e gráficos animados |
 
 - O botão **Gerar** mostra o preço antes. `Ctrl+Enter` também gera.

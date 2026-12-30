@@ -5,10 +5,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { criarAtualizador } from './atualizacao.mjs';
 import { livre, pastaFinal, sugestoes } from './pastas.mjs';
 
 const aqui = fileURLToPath(new URL('.', import.meta.url)), programa = join(aqui, 'programa'), boasVindas = join(aqui, 'bem-vindo.html');
-const LANCAMENTOS = 'https://github.com/murillo-cn/StareLore-Studio-AI/releases';
 app.setAppUserModelId('ia.estudio.app');
 // As chaves ficam aqui, neste computador, fora da pasta de trabalho.
 const dados = join(app.getPath('userData'), '.onun'), arquivoPasta = join(dados, 'workspace.json'), arquivoJanela = join(app.getPath('userData'), 'janela.json');
@@ -63,6 +63,7 @@ responder('usar', async pasta => {
   await desligar(); void ligar().catch(erro => falhou(erro.message)); return '';
 });
 responder('voltar', () => { if (endereco) void janela.loadURL(endereco); });
+responder('procurar-atualizacao', () => procurar(true));
 responder('trocar-pasta', () => { void perguntar(); });
 
 // ------------------------------------------------------------------- janela
@@ -88,15 +89,17 @@ function abrirJanela() {
     evento.preventDefault(); tela.setZoomLevel(passo ? Math.max(-3, Math.min(4, tela.getZoomLevel() + passo)) : 0);
   });
 }
-/** Baixa a versão nova por trás e só troca quando a pessoa aceita ou fecha o app. */
+let procurar = async () => 'A atualização automática funciona só no aplicativo instalado.';
 function atualizar() {
   if (!app.isPackaged) return;
-  const { autoUpdater } = updater; autoUpdater.on('error', () => undefined);
-  autoUpdater.on('update-downloaded', async ({ version }) => {
-    const { response } = await dialog.showMessageBox(janela, { type: 'info', title: 'Estúdio IA', message: `Versão ${version} pronta`, detail: `Você está na ${app.getVersion()}. Seus projetos não mudam. As versões anteriores ficam em ${LANCAMENTOS}`, buttons: ['Reiniciar e atualizar', 'Quando eu fechar'], cancelId: 1 });
-    if (response === 0) { saindo = true; await desligar(); autoUpdater.quitAndInstall(true, true); }
+  const { autoUpdater } = updater;
+  procurar = criarAtualizador({
+    updater: autoUpdater, versao: app.getVersion(), progresso: parte => { if (janela && !janela.isDestroyed()) janela.setProgressBar(parte); },
+    perguntar: async opcoes => (await dialog.showMessageBox(janela, { type: 'info', title: 'Estúdio IA', cancelId: opcoes.buttons.length - 1, defaultId: 0, ...opcoes })).response,
+    // Sai da tela antes de desligar o servidor: o que ainda está salvando segura a troca.
+    reiniciar: async () => { try { await janela.loadURL('about:blank'); } catch { return; } saindo = true; await desligar(); autoUpdater.quitAndInstall(true, true); },
   });
-  void autoUpdater.checkForUpdates().catch(() => undefined);
+  const olhar = () => void procurar().catch(() => undefined); olhar(); setInterval(olhar, 4 * 60 * 60 * 1000).unref();
 }
 async function iniciar() {
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);

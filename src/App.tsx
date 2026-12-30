@@ -78,8 +78,8 @@ export default function App() {
         })).then(entries => { if (active) { setDefaultModels(Object.fromEntries(entries.map(entry => [entry.kind, entry.model]))); setCatalogModels(entries.flatMap(entry => entry.models)); } }).catch(() => { if (active) { setDefaultModels({}); setCatalogModels([]); } });
         return () => { active = false; };
     }, [settingsOpen]);
-    const inputRef = useRef<HTMLInputElement>(null), uploadPoint = useRef<CanvasImportPoint>(undefined);
-    const pickFiles = (point?: CanvasImportPoint) => { uploadPoint.current = point; inputRef.current?.click(); };
+    const inputRef = useRef<HTMLInputElement>(null), uploadPlace = useRef<{ point?: CanvasImportPoint; targetId?: string }>({});
+    const pickFiles = (point?: CanvasImportPoint, targetId?: string) => { uploadPlace.current = { point, targetId }; inputRef.current?.click(); };
     const importRef = useRef<HTMLInputElement>(null);
     const finishNavigation = useCallback((next: Mode) => { setMode(next); setInspected(null); history.pushState(null, '', `${next === 'canvas' ? '/space' : `/${next}`}${location.search}`); }, []);
     const leaveToStudio = useRef(async () => {});
@@ -132,7 +132,7 @@ export default function App() {
             await generate(node);
         } catch (error) { setToast(error instanceof Error ? error.message : t('Não foi possível carregar os modelos.')); }
     };
-    const add = (kind: NodeKind, point?: CanvasImportPoint) => { const draft = createNode(kind), node = point ? placeImportedNodes([draft], project.nodes, { x: point.x + draft.width / 2, y: point.y + nodeHeight(draft) / 2 }, null, nodeHeight)[0] : placeNode(draft, project.nodes, selected); update(p => ({ ...p, nodes: [...p.nodes, node] })); setSelected(node.id); if (kind === 'motion')
+    const add = (kind: NodeKind, point?: CanvasImportPoint, from?: { nodeId: string; direction: 'in' | 'out' }) => { const draft = createNode(kind), left = !from ? 0 : from.direction === 'out' ? 23 : -draft.width - 23, node = point ? placeImportedNodes([draft], project.nodes, { x: point.x + left + draft.width / 2, y: point.y - (from ? 125 : 0) + nodeHeight(draft) / 2 }, null, nodeHeight)[0] : placeNode(draft, project.nodes, selected); update(p => ({ ...p, nodes: [...p.nodes, node], edges: from && p.nodes.some(item => item.id === from.nodeId) ? [...p.edges, { id: crypto.randomUUID(), source: from.direction === 'out' ? from.nodeId : node.id, target: from.direction === 'out' ? node.id : from.nodeId }] : p.edges })); setSelected(node.id); if (kind === 'motion')
         navigate('motion');
     else
         setInspected(node.id); };
@@ -328,7 +328,7 @@ export default function App() {
  {previewNode && <MediaPreview key={`${previewNode.id}:${previewNode.media ?? previewNode.artwork ?? ""}`} node={previewNode} onClose={() => setPreview(null)}/>}
  <Modal open={!!historyNode} onOpenChange={o => !o && setHistoryNode(null)} title={t("Histórico")}>{(project.nodes.find(n => n.id === historyNode)?.outputs ?? []).length ? <div className="library-grid">{project.nodes.find(n => n.id === historyNode)?.outputs?.map((url, i) => <a href={url} target="_blank" rel="noopener noreferrer" key={url}>{t("Resultado")} {i + 1}</a>)}</div> : <p className="muted" style={{ fontSize: 13 }}>{t("Nenhum resultado gerado.")}</p>}</Modal><Modal open={rename} onOpenChange={setRename} title={t("Nome do seu projeto")}><form className="form-stack" onSubmit={e => { e.preventDefault(); setRename(false); }}><input aria-label={t("Nome do projeto")} className="text-input" maxLength={120} value={project.name} onChange={e => update(p => ({ ...p, name: e.target.value }))}/><button className="button primary">{t("Salvar nome")}</button></form></Modal>
  <Modal open={help} onOpenChange={setHelp} title={t("Atalhos de teclado")}><div className="keyboard-list"><span>{t("Desfazer")}</span><kbd>⌘ Z</kbd><span>{t("Refazer")}</span><kbd>⌘ ⇧ Z</kbd><span>{t("Duplicar nó")}</span><kbd>⌘ D</kbd><span>{t("Excluir nó")}</span><kbd>Delete</kbd><span>{t("Ajustar zoom")}</span><kbd>⌘ + scroll</kbd><span>{t("Desselecionar")}</span><kbd>Esc</kbd></div></Modal>
- <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple hidden onChange={e => { void upload(e.target.files, undefined, uploadPoint.current); e.target.value = ''; }}/><input ref={importRef} type="file" accept=".onun,.zip,.json,.onun.json" hidden onChange={e => { void importProject(e.target.files?.[0]); e.target.value = ''; }}/>
+ <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple hidden onChange={e => { void upload(e.target.files, uploadPlace.current.targetId, uploadPlace.current.point).catch(error => setToast(error.message)); e.target.value = ''; }}/><input ref={importRef} type="file" accept=".onun,.zip,.json,.onun.json" hidden onChange={e => { void importProject(e.target.files?.[0]); e.target.value = ''; }}/>
  {saveError && <div className="save-error" role="alert">{t(saveError)}<button onClick={() => downloadFile(`${project.name}.onun.json`, JSON.stringify(project, null, 2))}>{t("Exportar rascunho")}</button></div>}
  {toast && <div className="toast" role="status">{toast}<IconButton icon="close" label={t("Fechar aviso")} onClick={() => setToast('')}/></div>}
  {tourOpen&&<GuidedTour onClose={closeTour} onPrepare={prepareTour} hasExamples={mode!=='motion'&&!!(tourExamples.nodes.length||tourExamples.edges.length)}/>}
