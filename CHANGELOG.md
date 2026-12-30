@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.0.1 (2026-12-30)
+
+- Voltar de versão não depende mais de tags do Git.
+
 ## 1.0.0 (2026-12-30)
 
 - Clientes e projetos como pastas reais, com Imagens, Videos, Audios e Referencias.

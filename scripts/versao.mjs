@@ -1,5 +1,5 @@
 /** Fecha uma versão: npm run versao -- 1.1.0 "O que mudou"
- *  Testa, guarda o backup da versão anterior, atualiza número e CHANGELOG, faz commit e tag. Não envia ao GitHub. */
+ *  Testa, guarda o backup da versão anterior, atualiza número e CHANGELOG, faz commit. Não envia ao GitHub. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { git, guardarVersao, npm, raiz, temGit, versao } from './comum.mjs';
 
@@ -15,6 +15,6 @@ try {
   for (const arquivo of ['package.json', 'package-lock.json']) { const dados = JSON.parse(readFileSync(arquivo, 'utf8')); dados.version = nova; if (dados.packages) dados.packages[''].version = nova; writeFileSync(arquivo, `${JSON.stringify(dados, null, 2)}\n`); }
   const registro = readFileSync('CHANGELOG.md', 'utf8'), inicio = registro.indexOf('\n## '), entrada = `\n## ${nova} (${new Date().toISOString().slice(0, 10)})\n\n- ${mudou}\n`;
   writeFileSync('CHANGELOG.md', inicio < 0 ? registro + entrada : registro.slice(0, inicio) + entrada + registro.slice(inicio));
-  git('add', '-A'); git('commit', '-m', `v${nova}: ${mudou}`); git('tag', `v${nova}`);
-  console.log(`Versão ${nova} pronta. Para publicar: git push origin main --tags`);
+  git('add', '-A'); git('commit', '-m', `v${nova}: ${mudou}`);
+  console.log(`Versão ${nova} pronta. Para publicar: git push origin main`);
 } catch (erro) { console.error(erro.message); process.exit(1); }

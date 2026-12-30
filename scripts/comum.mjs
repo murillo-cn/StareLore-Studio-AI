@@ -8,6 +8,11 @@ export const raiz = dirname(dirname(fileURLToPath(import.meta.url)));
 export const versao = () => JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')).version;
 export const git = (...args) => execFileSync('git', args, { cwd: raiz, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 export const temGit = () => { try { return existsSync(join(raiz, '.git')) && !!git('rev-parse', 'HEAD'); } catch { return false; } };
+/** Versões publicadas: os commits "vX.Y.Z: …" da linha principal, da mais nova para a mais antiga. */
+export function versoes() {
+  for (const linha of ['origin/main', 'main']) try { return git('log', '--format=%H %s', linha).split('\n').map(texto => /^(\w+) v(\d+\.\d+\.\d+): (.*)$/.exec(texto)).filter(Boolean).map(([, commit, numero, mudou]) => ({ commit, numero, mudou })); } catch { /* Sem GitHub: usa a linha local. */ }
+  return [];
+}
 /** npm no Windows é um .cmd: precisa do shell. Os argumentos são sempre fixos. */
 export function npm(...args) { const result = process.platform === 'win32' ? spawnSync(`npm ${args.join(' ')}`, { cwd: raiz, stdio: 'inherit', shell: true }) : spawnSync('npm', args, { cwd: raiz, stdio: 'inherit' }); if (result.status !== 0) throw new Error(`npm ${args.join(' ')} falhou.`); }
 /** Mesma regra de server/index.ts. */

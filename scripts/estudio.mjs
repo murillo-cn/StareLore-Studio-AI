@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { git, guardarVersao, npm, pasta, raiz, temGit, versao } from './comum.mjs';
+import { git, guardarVersao, npm, pasta, raiz, temGit, versao, versoes } from './comum.mjs';
 
 const [comando, alvo] = process.argv.slice(2), estado = join(raiz, '.onun'), marca = join(estado, 'preparado');
 const diga = texto => console.log(`\n${texto}`);
@@ -22,7 +22,7 @@ async function atualizar() {
   if (!temGit()) return diga('Pasta sem Git: abrindo sem procurar atualização.');
   if (fixada()) return diga(`Fixado na versão ${versao()}. Para voltar à mais nova: node scripts/estudio.mjs atual`);
   let remoto; try { remoto = git('rev-parse', '--abbrev-ref', '@{upstream}'); } catch { return; }
-  try { const processo = spawn('git', ['fetch', '--quiet', '--tags'], { cwd: raiz, stdio: 'inherit', timeout: 45000 }); await new Promise((pronto, falhou) => { processo.on('error', falhou); processo.on('exit', codigo => codigo === 0 ? pronto() : falhou(new Error())); }); } catch { return diga('Sem acesso ao GitHub agora. Abrindo a versão que está aqui.'); }
+  try { const processo = spawn('git', ['fetch', '--quiet'], { cwd: raiz, stdio: 'inherit', timeout: 45000 }); await new Promise((pronto, falhou) => { processo.on('error', falhou); processo.on('exit', codigo => codigo === 0 ? pronto() : falhou(new Error())); }); } catch { return diga('Sem acesso ao GitHub agora. Abrindo a versão que está aqui.'); }
   if (git('rev-list', '--count', `HEAD..${remoto}`) === '0') return;
   if (!limpo() || git('rev-list', '--count', `${remoto}..HEAD`) !== '0') return diga('Há atualização, mas esta cópia tem mudanças próprias. Nada foi alterado.');
   const antes = versao(); diga(`Backup da versão ${antes}: ${guardarVersao()}`); git('merge', '--ff-only', remoto); diga(`Atualizado: ${antes} → ${versao()}`);
@@ -42,8 +42,8 @@ function abrirNavegador(url) {
   const processo = spawn(programa, argumentos, { stdio: 'ignore', detached: true }); processo.on('error', () => diga(`Abra ${url}`)); processo.unref();
 }
 try {
-  if (comando === 'versoes') { console.log(`Atual: ${versao()}${fixada() ? ' (fixada)' : ''}\nDisponíveis:\n${git('tag', '--list', 'v*', '--sort=-v:refname') || 'nenhuma'}\nBackups: ${join(pasta(), 'Versoes')}`); process.exit(); }
-  if (comando === 'voltar') { if (!/^v?\d+\.\d+\.\d+$/.test(alvo ?? '')) throw new Error('Diga a versão. Exemplo: node scripts/estudio.mjs voltar 1.0.0'); trocar(`v${alvo.replace(/^v/, '')}`, '--detach'); diga(`Agora na versão ${versao()}. Abra pelo Iniciar.`); process.exit(); }
+  if (comando === 'versoes') { console.log(`Atual: ${versao()}${fixada() ? ' (fixada)' : ''}\nDisponíveis:\n${versoes().map(item => `  ${item.numero}  ${item.mudou}`).join('\n') || '  nenhuma'}\nBackups: ${join(pasta(), 'Versoes')}`); process.exit(); }
+  if (comando === 'voltar') { if (!/^v?\d+\.\d+\.\d+$/.test(alvo ?? '')) throw new Error('Diga a versão. Exemplo: node scripts/estudio.mjs voltar 1.0.0'); const achada = versoes().find(item => item.numero === alvo.replace(/^v/, '')); if (!achada) throw new Error(`Não achei a versão ${alvo}. Veja a lista: node scripts/estudio.mjs versoes`); trocar(achada.commit, '--detach'); diga(`Agora na versão ${versao()}. Abra pelo Iniciar.`); process.exit(); }
   if (comando === 'atual') { trocar('main'); diga('Acompanhando a versão mais nova. Abra pelo Iniciar.'); process.exit(); }
   if (comando) throw new Error(`Comando desconhecido: ${comando}`);
   try { process.loadEnvFile(); } catch { /* .env é opcional. */ }

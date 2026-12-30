@@ -4,8 +4,8 @@ App local (Vite + React + Node). Fale com o usuário em português, direto e cur
 
 ## Regras
 
-- **Toda função nova = versão nova.** Desenvolva, confira a tela, e feche com `npm run versao -- X.Y.Z "o que mudou"` (testa, guarda backup da anterior, atualiza CHANGELOG, commit e tag). Função nova sobe o número do meio; correção sobe o último.
-- Só envie ao GitHub quando o usuário pedir: `git push origin main --tags`.
+- **Toda função nova = versão nova.** Desenvolva, confira a tela, e feche com `npm run versao -- X.Y.Z "o que mudou"` (testa, guarda backup da anterior, atualiza CHANGELOG e faz o commit `vX.Y.Z: …`, que é como o iniciador acha as versões). Função nova sobe o número do meio; correção sobe o último.
+- Só envie ao GitHub quando o usuário pedir: `git push origin main`.
 - **Gerar custa dinheiro.** Estime antes e espere o ok. Testes usam o provedor falso de `scripts/studio-smoke.ts`.
 - Projetos antigos precisam continuar abrindo. Mudou o formato em `.estudio/`? Leia também o anterior.
 - Nada é apagado: arquivos vão para `Lixeira`.
