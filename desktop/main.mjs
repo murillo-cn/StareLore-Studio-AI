@@ -89,12 +89,28 @@ function abrirJanela() {
     evento.preventDefault(); tela.setZoomLevel(passo ? Math.max(-3, Math.min(4, tela.getZoomLevel() + passo)) : 0);
   });
 }
+/** Janelinha do download. `parte` vai de 0 a 1; -1 fecha. */
+let baixando = null, porcento = -1;
+function mostrarDownload(parte) {
+  if (!janela || janela.isDestroyed()) return;
+  janela.setProgressBar(parte);
+  if (parte < 0) { porcento = -1; baixando?.destroy(); baixando = null; return; }
+  const agora = Math.floor(Math.min(1, parte) * 100), endereco = `${pathToFileURL(join(aqui, 'baixando.html')).href}#${agora}`;
+  if (agora === porcento) return;
+  const primeira = porcento < 0; porcento = agora;
+  if (primeira) {
+    const { x, y, width, height } = janela.getBounds(), largura = 380, altura = 132;
+    baixando = new BrowserWindow({ parent: janela, width: largura, height: altura, x: Math.round(x + (width - largura) / 2), y: Math.round(y + (height - altura) / 2), frame: false, resizable: false, minimizable: false, maximizable: false, skipTaskbar: true, show: false, backgroundColor: '#141415', title: 'Atualizando o Estúdio IA', webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } });
+    const esta = baixando; esta.once('ready-to-show', () => { if (!esta.isDestroyed()) esta.showInactive(); }); esta.once('closed', () => { if (baixando === esta) baixando = null; });
+  }
+  void baixando?.loadURL(endereco).catch(() => undefined);
+}
 let procurar = async () => 'A atualização automática funciona só no aplicativo instalado.';
 function atualizar() {
   if (!app.isPackaged) return;
   const { autoUpdater } = updater;
   procurar = criarAtualizador({
-    updater: autoUpdater, versao: app.getVersion(), progresso: parte => { if (janela && !janela.isDestroyed()) janela.setProgressBar(parte); },
+    updater: autoUpdater, versao: app.getVersion(), progresso: mostrarDownload,
     perguntar: async opcoes => (await dialog.showMessageBox(janela, { type: 'info', title: 'Estúdio IA', cancelId: opcoes.buttons.length - 1, defaultId: 0, ...opcoes })).response,
     // Sai da tela antes de desligar o servidor: o que ainda está salvando segura a troca.
     reiniciar: async () => { try { await janela.loadURL('about:blank'); } catch { return; } saindo = true; await desligar(); autoUpdater.quitAndInstall(true, true); },

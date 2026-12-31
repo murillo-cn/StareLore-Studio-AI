@@ -4,7 +4,7 @@ export function criarAtualizador({ updater, versao, perguntar, progresso, reinic
   let adiada = '', ocupado = false, pronta = '';
   updater.autoDownload = false; updater.autoInstallOnAppQuit = true;
   updater.on('error', () => undefined); updater.on('download-progress', ({ percent }) => progresso(percent / 100));
-  const oferecerReinicio = async () => { if (await perguntar({ message: `Versão ${pronta} pronta`, detail: 'O Estúdio reinicia em alguns segundos. Seus projetos não mudam.', buttons: ['Reiniciar agora', 'Quando eu fechar'] }) === 0) await reiniciar(); };
+  const oferecerReinicio = async () => { if (await perguntar({ message: `Versão ${pronta} pronta`, detail: 'O Estúdio fecha, mostra o andamento e abre de novo sozinho, em cerca de um minuto. Seus projetos não mudam.', buttons: ['Reiniciar agora', 'Quando eu fechar'] }) === 0) await reiniciar(); };
   /** `manual`: a pessoa clicou em procurar, então vale mesmo se ela tinha adiado. Devolve o que mostrar na tela. */
   return async function procurar(manual = false) {
     if (pronta) { if (manual) await oferecerReinicio(); return `A versão ${pronta} entra quando você fechar o Estúdio.`; }

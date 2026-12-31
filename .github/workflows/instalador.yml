@@ -40,6 +40,19 @@ jobs:
           $destino = Join-Path $env:RUNNER_TEMP 'Estudio IA'
           Start-Process -Wait -FilePath "release/Estudio-IA-Instalador-${{ steps.versao.outputs.numero }}.exe" -ArgumentList "/S /D=$destino"
           node desktop/teste.mjs (Join-Path $destino 'Estudio IA.exe')
+      - name: Atualiza por cima, com janela e sem clique
+        if: steps.versao.outputs.nova == 'sim'
+        shell: pwsh
+        run: |
+          $destino = Join-Path $env:RUNNER_TEMP 'Estudio IA'
+          $p = Start-Process -PassThru -FilePath "release/Estudio-IA-Instalador-${{ steps.versao.outputs.numero }}.exe" -ArgumentList "--updated /S --force-run /D=$destino"
+          $viu = $false; $fim = (Get-Date).AddMinutes(4)
+          while (-not $p.HasExited -and (Get-Date) -lt $fim) { $p.Refresh(); if ($p.MainWindowTitle -like 'Atualizando*') { $viu = $true }; Start-Sleep -Milliseconds 250 }
+          if (-not $p.HasExited) { $p.Kill(); throw 'A atualização ficou parada esperando alguém.' }
+          if (-not $viu) { throw 'A janela da atualização não apareceu.' }
+          $aberto = $null; for ($i = 0; $i -lt 60 -and -not $aberto; $i++) { Start-Sleep -Milliseconds 500; $aberto = Get-Process 'Estudio IA' -ErrorAction SilentlyContinue }
+          if (-not $aberto) { throw 'O Estúdio não reabriu depois da atualização.' }
+          $aberto | Stop-Process -Force
       - name: Publica
         if: steps.versao.outputs.nova == 'sim'
         run: |

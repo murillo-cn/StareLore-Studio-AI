@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.11.0 (2026-12-31)
+
+- Atualização com andamento na tela: uma janela mostra a porcentagem do download e outra mostra a instalação. O Estúdio abre de novo sozinho no fim.
+
 ## 1.10.0 (2026-12-31)
 
 - Vídeo de referência no VidLab e no Higgsfield, painel de criar na lateral esquerda e menu do botão direito em arquivos, Spaces, projetos, pastas e abas. Spaces agora podem ser renomeados, duplicados, movidos e mandados para a Lixeira.

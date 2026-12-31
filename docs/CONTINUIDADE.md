@@ -44,7 +44,7 @@ node desktop/node_modules/electron/install.js
 
 ## 2. Situação das Releases
 
-`v1.8.0`, `v1.8.1` e `v1.10.0` estão publicadas, montadas, instaladas, testadas e publicadas pelo robô. A 1.9.0 (páginas, grupos e seleção de vários no Space) e a 1.10.0 (vídeo de referência, painel de criar na lateral, botão direito) foram enviadas juntas em 31/12/2026: a Release é a `v1.10.0`, que já inclui a 1.9.0 (sem Release própria). Vídeo de referência foi testado com provedor falso e com o preço real do VidLab; nenhuma geração paga foi feita. Magnific e OpenRouter não têm essa entrada confirmada, então o app avisa e oferece a troca. Para conferir: `gh release list` e `gh run list --limit 5`.
+`v1.8.0`, `v1.8.1` e `v1.10.0` estão publicadas, montadas, instaladas, testadas e publicadas pelo robô. A 1.9.0 (páginas, grupos e seleção de vários no Space) e a 1.10.0 (vídeo de referência, painel de criar na lateral, botão direito) foram enviadas juntas em 31/12/2026: a Release é a `v1.10.0`, que já inclui a 1.9.0 (sem Release própria). A 1.11.0 mostra o andamento da atualização (download e instalação) e está pronta no PC, à espera do ok para o `git push`. A janela da instalação vem do instalador novo, então já aparece para quem sai da 1.10.0; a do download só a partir da 1.11.0. O instalador foi testado no Windows com um app de mentira, e o robô agora testa a atualização por cima antes de publicar. Vídeo de referência foi testado com provedor falso e com o preço real do VidLab; nenhuma geração paga foi feita. Magnific e OpenRouter não têm essa entrada confirmada, então o app avisa e oferece a troca. Para conferir: `gh release list` e `gh run list --limit 5`.
 
 ---
 

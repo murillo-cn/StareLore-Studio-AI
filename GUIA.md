@@ -6,7 +6,7 @@
 2. Na primeira abertura, escolha a pasta dos projetos. Se o Google Drive para computador estiver instalado, ele já aparece na lista.
 3. Na engrenagem, em **Chaves de IA**, cole a chave de um provedor. A tela mostra o passo a passo.
 
-Quando sai uma versão nova, o app pergunta: **Atualizar agora** ou **Lembrar depois**. Para olhar na hora: engrenagem, **Procurar atualização**. As antigas continuam em Releases; para voltar, instale a que quiser. Para mudar de pasta: engrenagem, **Pasta**, **Trocar pasta**.
+Quando sai uma versão nova, o app pergunta: **Atualizar agora** ou **Lembrar depois**. Uma janela mostra o download e, depois de **Reiniciar agora**, outra mostra a instalação: espere, o Estúdio abre de novo sozinho. Para olhar na hora: engrenagem, **Procurar atualização**. As antigas continuam em Releases; para voltar, instale a que quiser. Para mudar de pasta: engrenagem, **Pasta**, **Trocar pasta**.
 
 Já usava o Iniciar? Feche-o, escolha a mesma pasta no app e cole as chaves de novo. Os projetos aparecem como estavam.
 
