@@ -1,10 +1,11 @@
 import { createWriteStream } from 'node:fs';
-import { copyFile, link, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, link, lstat, mkdir, open, readFile, readdir, realpath, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, extname, join, sep } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
+import { replaceFile, whenFree } from './replaceFile.js';
 import { CATEGORIES, LIBRARY_KINDS, NO_CLIENT, fileUrl, parseFileUrl, slug, titleFromPrompt, type Category, type Cost, type GenerationRecord, type StudioFile, type StudioProject, type StudioSpace, type TrashItem } from '../shared/studio.js';
 import { HttpError } from './errors.js';
 import { folderName, type ProjectFolder, type WorkspaceStore } from './workspace.js';
@@ -44,10 +45,12 @@ export class Library {
   private async writeJson(path: string, value: unknown) {
     await mkdir(dirname(path), { recursive: true });
     const temporary = `${path}.${randomUUID()}.tmp`;
-    try { await writeFile(temporary, JSON.stringify(value, null, 2)); await rename(temporary, path); } finally { await unlink(temporary).catch(() => undefined); }
+    try { await writeFile(temporary, JSON.stringify(value, null, 2)); await replaceFile(temporary, path); } finally { await unlink(temporary).catch(() => undefined); }
   }
   private async notes(project: ProjectFolder): Promise<Notes> {
-    try { return z.record(z.string(), noteSchema).parse(JSON.parse(await readFile(join(project.config, 'arquivos.json'), 'utf8'))); } catch { return {}; }
+    // Arquivo ocupado não é arquivo vazio: tratar como vazio apagaria favoritos, status e tags na próxima gravação.
+    const text = await whenFree(() => readFile(join(project.config, 'arquivos.json'), 'utf8')).catch(error => { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '{}'; throw error; });
+    try { return z.record(z.string(), noteSchema).parse(JSON.parse(text)); } catch { return {}; }
   }
   private changeNotes(project: ProjectFolder, change: (notes: Notes) => void) {
     return this.exclusive(`notes:${project.id}`, async () => { const notes = await this.notes(project); change(notes); await this.writeJson(join(project.config, 'arquivos.json'), notes); });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { setTimeout } from 'node:timers/promises';
@@ -19,7 +20,7 @@ test('MCP edits shared state, creates a portable ZIP and exports a real local vi
   await once(app.server, 'listening');
   const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   const client = new Client({ name: 'onun-runtime-test', version: '1.0.0' });
-  const clientTransport = new StdioClientTransport({ command: process.execPath, args: ['--import', resolve('node_modules/tsx/dist/loader.mjs'), resolve('server/mcp.ts')], env: { ONUN_RUNTIME_URL: base, PATH: process.env.PATH ?? '' }, stderr: 'pipe' });
+  const clientTransport = new StdioClientTransport({ command: process.execPath, args: ['--import', pathToFileURL(resolve('node_modules/tsx/dist/loader.mjs')).href, resolve('server/mcp.ts')], env: { ONUN_RUNTIME_URL: base, PATH: process.env.PATH ?? '' }, stderr: 'pipe' });
   await client.connect(clientTransport);
   const call = async (name: string, args: Record<string, unknown>) => {
     const result = await client.callTool({ name, arguments: args });

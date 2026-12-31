@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { access, cp, link, lstat, mkdir, mkdtemp, open, readFile, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { access, cp, link, lstat, mkdir, mkdtemp, open, readFile, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -12,6 +12,7 @@ import { isIP } from 'node:net';
 import { createRequire } from 'node:module';
 import { Zip, ZipPassThrough, Unzip, UnzipInflate } from 'fflate';
 import { z } from 'zod';
+import { replaceFile } from './replaceFile.js';
 import { HttpError } from './errors.js';
 import { parseFileUrl } from '../shared/studio.js';
 import type { Library } from './library.js';
@@ -67,7 +68,7 @@ export class Backups {
  private active = new Set<string>();
  constructor(private projects:ProjectStore,private dataDirectory:string,private publicDirectory:string=resolve('public'),private library?:Library){}
  private async readSettings(id:string){await this.projects.get(id);try{return settingsSchema.parse(JSON.parse(await readFile(join(this.projects.projectDirectory(id),'backup.json'),'utf8')));}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return settingsSchema.parse({});throw error;}}
- private async writeSettings(id:string,value:z.infer<typeof settingsSchema>){const folder=await this.projects.ensureDirectory(id);const path=join(folder,'backup.json');const temp=path+'.'+randomUUID()+'.tmp';try{await writeFile(temp,JSON.stringify(value,null,2),{flag:'wx',mode:0o600});await rename(temp,path);}finally{await unlink(temp).catch(()=>undefined);}}
+ private async writeSettings(id:string,value:z.infer<typeof settingsSchema>){const folder=await this.projects.ensureDirectory(id);const path=join(folder,'backup.json');const temp=path+'.'+randomUUID()+'.tmp';try{await writeFile(temp,JSON.stringify(value,null,2),{flag:'wx',mode:0o600});await replaceFile(temp,path);}finally{await unlink(temp).catch(()=>undefined);}}
  async settings(id:string){const settings=await this.readSettings(id);return{destination:settings.destination??join(this.dataDirectory,'backups',id),defaultDestination:join(this.dataDirectory,'backups',id),projectDirectory:this.projects.projectDirectory(id),lastBackup:settings.backups.at(-1)??null};}
  async setDestination(id:string,input:unknown){
   const raw=z.string().trim().min(1).max(4096).parse(input);if(/[\0\r\n]/.test(raw))reject('Invalid backup folder.','invalid_backup_destination');
@@ -120,7 +121,7 @@ export class Backups {
     const manifestEntry=new ZipPassThrough('manifest.json');zip.add(manifestEntry);manifestEntry.push(encoded(manifest),true);zip.end();await done;
    }catch(reason){zip.terminate();output.destroy();await done.catch(()=>undefined);throw reason;}
    const handle=await open(temporary,'r+');try{await handle.sync();}finally{await handle.close();}
-   try{await link(temporary,path);await unlink(temporary);}catch(error){if((error as NodeJS.ErrnoException).code==='EEXIST')throw error;await rename(temporary,path);}temporary='';
+   try{await link(temporary,path);await unlink(temporary);}catch(error){if((error as NodeJS.ErrnoException).code==='EEXIST')throw error;await replaceFile(temporary,path);}temporary='';
    const bytes=(await stat(path)).size;const backup:BackupRecord={id:backupId,fileName,path,createdAt,bytes,format,downloadUrl:`/api/projects/${id}/backups/${backupId}/file`};
    const latest=await this.readSettings(id);await this.writeSettings(id,{...latest,backups:[...latest.backups,backup].slice(-50)});return backup;
   }catch(error){if(error instanceof HttpError||error instanceof z.ZodError)throw error;throw new HttpError(400,'Backup could not be completed. Check the folder and referenced files.','backup_failed');}

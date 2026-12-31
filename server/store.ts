@@ -1,5 +1,6 @@
+import { replaceFile } from './replaceFile.js';
 import { MAX_VIDEO_SECONDS, PROVIDER_IDS } from '../shared/modelCatalog.js';
-import { link, lstat, mkdir, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { link, lstat, mkdir, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -111,7 +112,7 @@ export class ProjectStore {
       const directory = await this.ensureDirectory(project.id);
       const path = join(directory, 'project.json');
       const temporary = `${path}.${randomUUID()}.tmp`;
-      try { await writeFile(temporary, serialized, { mode: 0o600, flag: 'wx' }); await rename(temporary, path); }
+      try { await writeFile(temporary, serialized, { mode: 0o600, flag: 'wx' }); await replaceFile(temporary, path); }
       finally { await unlink(temporary).catch(() => undefined); }
       return saved;
     });

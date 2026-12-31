@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const aqui = dirname(fileURLToPath(import.meta.url)), exigir = createRequire(join(aqui, 'package.json')), { _electron } = exigir('playwright');
@@ -17,7 +17,7 @@ const foto = (tela, nome) => tela.screenshot({ path: join(fotos, `${nome}.png`) 
 let app;
 try {
   app = await abrir(); let tela = await app.firstWindow();
-  await tela.getByRole('radio', { name: 'Google Drive' }).click(); assert.match(await tela.locator('.op[aria-checked=true] small').innerText(), /Meu Drive.Estudio IA$/); await foto(tela, 'app-1-pasta');
+  await tela.getByRole('radio', { name: 'Google Drive' }).filter({ hasText: basename(casa) }).click(); /* O PC pode ter Drives de verdade: só o de teste serve. */ assert.match(await tela.locator('.op[aria-checked=true] small').innerText(), /Meu Drive.Estudio IA$/); await foto(tela, 'app-1-pasta');
   await tela.getByRole('button', { name: 'Usar esta pasta' }).click(); await tela.getByText('Crie o primeiro projeto').waitFor({ timeout: 30000 }); await foto(tela, 'app-2-inicio');
   assert.equal(JSON.parse(readFileSync(arquivo, 'utf8')).path, pasta); assert.ok(existsSync(join(pasta, 'Clientes', 'Sem cliente', 'Projeto pessoal', 'Imagens')));
   assert.deepEqual(await tela.evaluate(() => [typeof window.require, typeof window.process, Object.keys(window.estudioApp)]), ['undefined', 'undefined', ['trocarPasta', 'procurarAtualizacao']]);

@@ -1,6 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
+import { replaceFile } from './replaceFile.js';
 import { ASSISTANT_IDS, PROVIDER_IDS, type ModelProvider } from '../shared/modelCatalog.js';
 import type { Accounts as AccountList, Balance, ProviderAccount } from '../shared/studio.js';
 import type { Assistants } from './assistants.js';
@@ -27,7 +28,7 @@ export class Accounts {
     const { provider, amount } = typedBalance.parse(input), next = await this.saved();
     if (amount === null) delete next[provider]; else next[provider] = { amount, at: new Date().toISOString() };
     await mkdir(dirname(this.path), { recursive: true });
-    await writeFile(`${this.path}.tmp`, JSON.stringify(next), { mode: 0o600 }); await rename(`${this.path}.tmp`, this.path);
+    await writeFile(`${this.path}.tmp`, JSON.stringify(next), { mode: 0o600 }); await replaceFile(`${this.path}.tmp`, this.path);
     this.cache = undefined;
   }
   private async typed(provider: ModelProvider): Promise<Balance | undefined> {

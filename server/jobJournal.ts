@@ -1,7 +1,8 @@
-import {mkdir,lstat,readdir,readFile,open,rename,unlink} from 'node:fs/promises';
+import {mkdir,lstat,readdir,readFile,open,unlink} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 import {z} from 'zod';
+import { replaceFile } from './replaceFile.js';
 import {generationSchema} from './providers.js';
 import type {GenerationJob} from './jobs.js';
 
@@ -39,7 +40,7 @@ export class JobJournal{
    try{
     const file=await open(temporary,'wx',0o600);
     try{await file.writeFile(text);await file.sync();}finally{await file.close();}
-    await rename(temporary,path);
+    await replaceFile(temporary,path);
    }finally{await unlink(temporary).catch(()=>{});}
   });
   this.writes.set(job.id,pending);return pending.finally(()=>{if(this.writes.get(job.id)===pending)this.writes.delete(job.id);});

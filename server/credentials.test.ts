@@ -81,8 +81,8 @@ test('private credentials survive restart for both providers with owner-only fil
     assert.deepEqual(first.status().credentialStorage,{persistent:true,available:true});
     first.set({provider:'higgsfield',apiKey:'Key fake-persistent-higgsfield'});
     first.set({provider:'openrouter',apiKey:'fake-persistent-openrouter'});
-    assert.equal((await stat(join(directory,'private'))).mode&0o777,0o700);
-    assert.equal((await stat(path)).mode&0o777,0o600);
+    // O Windows não tem esses modos: lá vale a permissão da pasta do usuário.
+    if(process.platform!=='win32'){assert.equal((await stat(join(directory,'private'))).mode&0o777,0o700);assert.equal((await stat(path)).mode&0o777,0o600);}
     assert.deepEqual(await readdir(join(directory,'private')),['credentials.json']);
     const restart=new Credentials({},path);
     assert.equal(restart.header('higgsfield'),'Key fake-persistent-higgsfield');
@@ -141,7 +141,7 @@ test('malformed private storage and symlink destinations cannot be overwritten b
     assert.equal(invalid.status().credentialStorage.available,false);
     assert.throws(()=>invalid.set({provider:'higgsfield',apiKey:'fake-cannot-overwrite'}),error=>error instanceof HttpError&&error.code==='credential_storage_unavailable');
     assert.equal(await readFile(path,'utf8'),'{broken-json');
-    await rm(path);const elsewhere=join(directory,'elsewhere');await writeFile(elsewhere,'untouched');await symlink(elsewhere,path);
+    await rm(path);const elsewhere=join(directory,'elsewhere');await writeFile(elsewhere,'untouched');try{await symlink(elsewhere,path);}catch(error){if(process.platform==='win32'&&(error as NodeJS.ErrnoException).code==='EPERM')return; /* Sem o modo de desenvolvedor, o Windows não deixa criar o atalho. */throw error;}
     const linked=new Credentials({},path);
     assert.equal(linked.status().credentialStorage.available,false);
     assert.throws(()=>linked.set({provider:'higgsfield',apiKey:'fake-cannot-follow'}),error=>error instanceof HttpError&&error.code==='credential_storage_unavailable');

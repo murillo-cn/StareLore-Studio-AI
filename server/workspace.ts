@@ -3,6 +3,7 @@ import { mkdir, rename } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
+import { replaceFileSync } from './replaceFile.js';
 import { createEmptyMotionScene } from '../shared/emptyMotion.js';
 import { CATEGORIES, DEFAULT_NAMING, NO_CLIENT, PERSONAL_PROJECT, clientColor, type FileStatus } from '../shared/studio.js';
 import { HttpError } from './errors.js';
@@ -25,7 +26,7 @@ function directories(path: string) {
 }
 function writeJson(path: string, value: unknown) {
   const temporary = `${path}.${randomUUID()}.tmp`;
-  writeFileSync(temporary, JSON.stringify(value, null, 2)); renameSync(temporary, path);
+  writeFileSync(temporary, JSON.stringify(value, null, 2)); replaceFileSync(temporary, path);
 }
 
 /**

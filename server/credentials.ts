@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { chmodSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { replaceFileSync } from './replaceFile.js';
 import { HttpError } from './errors.js';
 import { PROVIDER_IDS, PROVIDER_NAMES } from '../shared/modelCatalog.js';
 
@@ -98,7 +99,7 @@ export class Credentials {
       if(posix)fchmodSync(fd,0o600);
       writeFileSync(fd,JSON.stringify({version:1,providers:Object.fromEntries([...next].filter(([provider])=>(file.providers as readonly Provider[]).includes(provider)))},null,2)+'\n');
       fsyncSync(fd);closeSync(fd);fd=undefined;
-      renameSync(temporary,this.path(file));temporary=undefined;
+      replaceFileSync(temporary,this.path(file));temporary=undefined;
       this.storageAvailable=true;
     } catch { this.storageAvailable=false;throw storageError(); }
     finally {
