@@ -1,6 +1,6 @@
 # Continuidade do projeto
 
-Passagem de bastão, escrita em 30/12/2026 na versão **1.8.0**. Até aqui o trabalho foi feito numa sessão do Claude na nuvem. **A partir de agora o projeto segue localmente, no PC do usuário (Windows).**
+Passagem de bastão, escrita em 30/12/2026 na versão **1.8.0** e atualizada no mesmo dia, na **1.8.1**. Até aqui o trabalho foi feito numa sessão do Claude na nuvem. **A partir de agora o projeto segue localmente, no PC do usuário (Windows).**
 
 Leia nesta ordem: [CLAUDE.md](../CLAUDE.md) (regras e mapa do código), este arquivo (o que foi feito, o que falta), [GUIA.md](../GUIA.md) (uso) e [CHANGELOG.md](../CHANGELOG.md).
 
@@ -11,8 +11,8 @@ Este repositório é público: não escreva aqui chaves, e-mails, nomes de clien
 ## 1. O que muda trabalhando no PC
 
 - **A sessão local é a única que mexe no código.** A da nuvem para. Duas ao mesmo tempo se atropelam.
-- **As Releases passam a ser feitas no PC**, com o `gh` logado na conta do usuário. A sessão da nuvem não tinha permissão para criar Releases.
-- **O app pode ser testado no Windows real**, o que nunca foi feito até agora.
+- **As Releases saem pelo robô do GitHub** (seção 4), que voltou a funcionar. Pelo PC é o plano B.
+- **O app pode ser testado no Windows real.**
 - **A pasta do código fica fora do Google Drive.** São milhares de arquivos pequenos. A pasta de *trabalho* (projetos, imagens, vídeos) pode ficar no Drive.
 - Todo o código está em `main`. O que não veio da nuvem: a conversa, os zips de backup das versões (o histórico do Git tem todas) e a pasta `release/`, que não é versionada.
 
@@ -42,20 +42,9 @@ node desktop/node_modules/electron/install.js
 
 ---
 
-## 2. Primeira tarefa: publicar a Release 1.8.0
+## 2. Situação das Releases
 
-O instalador foi montado na nuvem e entregue ao usuário, mas **a Release `v1.8.0` não existia quando este arquivo foi escrito**. Sem Release, o aplicativo não encontra atualização e o link de download do README e do GUIA não funciona.
-
-1. Veja o estado atual, porque o robô ou o usuário podem ter publicado nesse meio-tempo:
-   ```powershell
-   gh release list
-   ```
-   ```powershell
-   gh run list --limit 5
-   ```
-2. Não existe? Siga a seção 3, a partir do passo 3, com `1.8.0`.
-3. Existe? Baixe o instalador dela e faça só os testes no Windows.
-4. Resolva o robô (seção 4).
+`v1.8.0` e `v1.8.1` estão publicadas, as duas montadas, instaladas, testadas e publicadas pelo robô. Para conferir: `gh release list` e `gh run list --limit 5`.
 
 ---
 
@@ -76,6 +65,8 @@ Roda lint, testes, build e teste de tela, guarda o backup, atualiza os números 
 ```powershell
 git push origin main
 ```
+
+Com o robô funcionando, pare aqui: ele faz os passos 3 a 5. Acompanhe com `gh run list` e vá para o passo 6. **Não publique a mesma versão à mão ao mesmo tempo.** Os passos 3 a 5 são o plano B.
 
 **3. Montar o instalador.** Um de cada vez:
 
@@ -118,15 +109,9 @@ gh release create vX.Y.Z "release/Estudio-IA-Instalador-X.Y.Z.exe" "release/Estu
 
 ## 4. O robô do GitHub
 
-`.github/workflows/instalador.yml` faz os passos 3 a 5 num Windows do GitHub a cada versão nova em `main`. Ele **nunca chegou a rodar**: as duas execuções (1.7.0, cancelada, e 1.8.0) ficaram na fila sem receber máquina. A causa não foi descoberta. Vale abrir a página da execução e ver se há aviso na conta ou no Actions.
+`.github/workflows/instalador.yml` faz os passos 3 a 5 num Windows do GitHub a cada versão nova em `main`. A execução da 1.8.0 ficou horas em `queued` e depois rodou sozinha; a da 1.8.1 começou na hora e terminou em cerca de 3 minutos. A causa da espera não foi descoberta.
 
-Como as Releases agora saem do PC, ele pode disputar com você a publicação da mesma versão. Recomendado:
-
-1. Cancelar a execução presa, se ainda existir: `gh run cancel <id>`.
-2. Deixar só o disparo manual, tirando o bloco `push:` e mantendo `workflow_dispatch:`.
-3. Atualizar o trecho sobre o robô no CLAUDE.md.
-
-Se o Actions voltar ao normal e o usuário preferir automático, é só devolver o bloco `push:`.
+No PC do usuário a montagem ainda não funciona (seção 11), então o robô é o único caminho que publica hoje. Se ele voltar a travar, resolva a montagem local antes de desligá-lo.
 
 ---
 
@@ -163,6 +148,7 @@ Uma plataforma de criação **própria e local**, que junta a **organização do
 | 1.6.0 | Régua de duração até 60 s, proporção e qualidade em painéis, Projeto pessoal sempre presente, menu de blocos no ponteiro do Space, fim do anel que girava sem parar |
 | 1.7.0 | Aplicativo para Windows com instalador e escolha de pasta, com detecção do Google Drive |
 | 1.8.0 | Fio solto no vazio abre o menu e o bloco nasce ligado; soltar em cima de um bloco conecta; atualização pergunta antes, com Lembrar depois |
+| 1.8.1 | No Windows, espera o arquivo ocupado (antivírus, Drive) em vez de falhar ao salvar; leitura ocupada não apaga mais favoritos, status e tags |
 
 ### Origem do código
 
@@ -219,14 +205,17 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 - Aplicativo aberto de verdade **no Linux**: primeira pasta, Projeto pessoal, MCP, troca de pasta, reabertura e Drive fechado.
 - Instalador **num simulador de Windows (Wine)**: instalar, criar atalhos, atualizar por cima limpando arquivos velhos e desinstalar preservando os dados.
 
+**Passou, na 1.8.1, no Windows 11 real**
+- 159 testes automáticos (2 pulados), lint, tipos, build e teste de tela com provedor falso. Inclui exportar um Motion em MP4 com o FFmpeg do PC.
+- Instalador da Release e aplicativo instalado: primeira pasta, Projeto pessoal, MCP, troca de pasta, reabertura e Drive fechado.
+- Google Drive real aparece na escolha da pasta. Trabalhar com os projetos dentro dele ainda não foi testado.
+- Atualização de verdade da 1.8.0 para a 1.8.1: Lembrar depois e Atualizar agora com Reiniciar agora. Os botões dos avisos foram respondidos pelo teste, não por clique.
+
 **Nunca foi testado**
-- [ ] Aplicativo e instalador num Windows real. No simulador, a janela não chegou a ser desenhada.
-- [ ] Atualização de ponta a ponta, de uma versão instalada para outra publicada. Só a lógica foi testada, com um atualizador falso.
-- [ ] Detecção do Google Drive real. A lógica foi testada com pastas simuladas.
+- [ ] O botão "Quando eu fechar" da atualização.
 - [ ] Qualquer geração com chave real, em qualquer provedor. **Custa dinheiro: estime e espere o ok do usuário.**
 - [ ] Leitura de saldo com chave real.
 - [ ] Instalar e entrar no Claude e no GPT pelos botões, no Windows.
-- [ ] Exportação do Motion no Windows, que depende do FFmpeg.
 - [ ] Mac, pelo `Iniciar.command`.
 
 ---
@@ -234,11 +223,9 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 ## 9. Pendências
 
 ### Agora
-1. [ ] Publicar a Release 1.8.0 (seção 2).
-2. [ ] Testar instalador e aplicativo no Windows real e corrigir o que aparecer.
-3. [ ] Decidir o robô (seção 4).
-4. [ ] Testar a atualização de verdade. Precisa de duas versões publicadas, então vale fazer junto com a próxima correção.
-5. [ ] Ouvir do usuário o que ainda está estranho no uso diário e lapidar. Foi a prioridade que ele deu antes do chat embutido.
+1. [ ] Ouvir do usuário o que ainda está estranho no uso diário e lapidar. Foi a prioridade que ele deu antes do chat embutido.
+2. [ ] O aviso diz que o Estúdio "reinicia em alguns segundos", mas no PC do usuário levou perto de um minuto, sem nada na tela.
+3. [ ] Montagem do instalador no PC (seção 11). Só importa se o robô parar.
 
 ### Melhorias conhecidas, ainda não pedidas
 - Trazer as chaves do Iniciar para o aplicativo, em vez de colar de novo.
@@ -288,7 +275,8 @@ Entregue em partes: primeiro o chat que organiza, depois a memória do projeto, 
 
 | Sintoma | Causa e saída |
 | --- | --- |
-| Actions parado em `queued` | O GitHub não liberou máquina. Causa não descoberta. Lance pelo PC |
+| Actions parado em `queued` | O GitHub não liberou máquina. Causa não descoberta. Na 1.8.0 destravou sozinho depois de horas |
+| `electron-builder` some com código 5, sem mensagem, copiando `node_modules` | No PC do usuário, nas 6 tentativas o Kaspersky registrou um evento no mesmo segundo. Excluir a pasta não bastou. Provável, não provado. Use o robô |
 | Aplicativo diz que o Estúdio já está aberto pelo Iniciar | A porta 4318 está ocupada. Feche a janela do Iniciar |
 | Windows avisa ao abrir o instalador | Falta assinatura paga. **Mais informações**, **Executar assim mesmo** |
 | `montar.mjs` reclama de versão diferente | Iguale a dependência em `desktop/package.json` à da raiz e rode `npm install --ignore-scripts` em `desktop/` |
