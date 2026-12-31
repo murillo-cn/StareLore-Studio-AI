@@ -17,16 +17,34 @@ export function openRouterVideoCost(skus: unknown, input: GenerationRequest): Co
     const rate = (images ? first(`reference_${base}`) : undefined) ?? first(base);
     if (rate !== undefined) return usd(Math.max(rate * seconds, value('minimum_cents_per_generation') ?? 0) + extra);
   }
+  // Tarifas com a qualidade no meio do nome (…_low_720p, …_high_720p): sem escolher o nível, vale a maior.
+  const tiers = Object.keys(table).filter(key => key.startsWith(images ? 'cents_per_second_reference_' : 'cents_per_second_output_') && key.endsWith(`_${quality}`)).map(value).filter((amount): amount is number => amount !== undefined);
+  if (tiers.length) return usd(Math.max(...tiers) * seconds + extra);
   const token = first('video_tokens'), pixels = PIXELS[quality];
   return token !== undefined && pixels ? usd(token * pixels * 24 * seconds / 1024 + extra) : null;
 }
 
+// Tokens por imagem publicados pelo Google. Nos outros modelos por token não há número oficial: melhor não inventar.
+const IMAGE_TOKENS: [RegExp, Record<string, number>][] = [
+  [/gemini-2\.5-flash-image/, { '1k': 1290 }],
+  [/gemini-3-pro-image/, { '1k': 1120, '2k': 1120, '4k': 2000 }],
+  [/gemini-3\.1-flash-image/, { '512': 747, '1k': 1120, '2k': 1680, '4k': 2520 }],
+];
 export function openRouterImageCost(payload: Json, input: GenerationRequest): Cost | null {
   const data = record(payload.data ?? payload), endpoint = Array.isArray(data.endpoints) ? record(data.endpoints[0]) : {}, pricing = Array.isArray(endpoint.pricing) ? endpoint.pricing.map(record) : [], quality = input.resolution.toLowerCase();
   const output = pricing.filter(item => item.billable === 'output_image' && item.unit === 'image'), exact = output.find(item => item.variant === quality), plain = output.find(item => item.variant === undefined);
+  // Variantes "low_1k", "high_1k": o pedido não escolhe o nível, então mostra a mais cara desta qualidade.
+  const tiers = output.filter(item => String(item.variant ?? '').endsWith(`_${quality}`)).sort((a, b) => Number(b.cost_usd) - Number(a.cost_usd));
   // Com variantes que não sei ligar à qualidade escolhida, é melhor não dar preço do que dar um errado.
-  const chosen = exact ?? (output.length === 1 || quality === '1k' ? plain : undefined);
-  if (!chosen) return null;
+  const chosen = exact ?? tiers[0] ?? (output.length === 1 || quality === '1k' ? plain : undefined);
+  if (!chosen) {
+    const rate = (billable: string, unit: string) => { const found = pricing.find(item => item.billable === billable && item.unit === unit && item.variant === undefined); return found && Number(found.cost_usd); };
+    // Sem escolha de tamanho, a saída tem cerca de 1 megapixel.
+    const area = rate('output_image', 'megapixel');
+    if (area !== undefined) return usd(area * input.count + (rate('input_image', 'megapixel') ?? 0) * input.references.length);
+    const token = rate('output_image', 'token'), tokens = IMAGE_TOKENS.find(([name]) => name.test(input.model))?.[1][quality];
+    return token !== undefined && tokens ? usd(token * tokens * input.count) : null;
+  }
   const reference = Number(pricing.find(item => item.billable === 'input_image' && item.unit === 'image' && item.variant === undefined)?.cost_usd ?? 0);
   return usd(Number(chosen.cost_usd) * input.count + reference * input.references.length);
 }

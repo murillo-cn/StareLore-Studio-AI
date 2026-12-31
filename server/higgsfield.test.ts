@@ -10,17 +10,20 @@ const entry=(id:string)=>{const found=entries.find(item=>item.id===id);assert.ok
 const base={prompt:'A considered composition',aspectRatio:'16:9',resolution:'1K',duration:5,count:1,references:[] as string[]};
 const reference='https://example.com/reference.png';
 const credentials=()=>new Credentials({HF_KEY:'fake-dashboard-key-for-mocks'});
+const film='https://example.com/reference.mp4';
+// O que cada modelo exige para começar: imagem, vídeo ou nada.
+const needed=(info:ReturnType<typeof describeHiggsfield>)=>({references:info.capabilities.requiredInputs.some(name=>info.capabilities.referenceFields.includes(name))?Array(info.capabilities.requiredInputs.includes('last_frame_url')?2:1).fill(reference):[],videos:info.capabilities.videoReferences?.min?Array(info.capabilities.videoReferences.min).fill(film):[]});
 const errorCode=(code:string)=>(error:unknown)=>error instanceof HttpError&&error.code===code;
 
 test('complete documented catalog is stable, categorized and does not call provider or documentation APIs',async()=>{
  let calls=0;const provider=new Providers(credentials(),async()=>{calls++;throw new Error('No network is allowed');});
  for(let round=0;round<2;round++){
   const image=await provider.models('higgsfield','image');const video=await provider.models('higgsfield','video');
-  assert.equal(image.source,'cached');assert.equal(image.models.length,15);assert.equal(video.models.length,66);
-  assert.equal(image.models.filter(model=>'supported' in model&&model.supported).length,15);assert.equal(video.models.filter(model=>'supported' in model&&model.supported).length,53);
+  assert.equal(image.source,'cached');assert.equal(image.models.length+video.models.length,entries.length);
+  assert.deepEqual([...image.models,...video.models].filter(model=>'supported' in model&&!model.supported).map(model=>model.id),['higgsfield/genjutsu/restyle/v1.0']);
  }
- assert.equal(calls,0);assert.equal(new Set(entries.map(item=>item.id)).size,81);
- assert.ok(entries.every(item=>item.schema.properties&&item.sourceUrl.startsWith('https://docs.higgsfield.ai/docs/models/')));
+ assert.equal(calls,0);assert.equal(new Set(entries.map(item=>item.id)).size,137);
+ assert.ok(entries.every(item=>item.schema.properties&&/^https:\/\/(docs|console)\.higgsfield\.ai\//.test(item.sourceUrl)));
  assert.equal(entries.some(item=>/flux|custom-references|soul-id/.test(item.id)),false);
  assert.throws(()=>new HiggsfieldCatalog([{...entries[0],schema:{}}]),/Invalid Higgsfield catalog/);
 });
@@ -35,7 +38,6 @@ test('canonical families preserve paid quality variants and route all references
  assert.equal(selectHiggsfield(entries,'bytedance/seedance-2.5/text-to-video','video',3).id,'bytedance/seedance-2.5/reference-to-video');
  assert.equal(selectHiggsfield(entries,'alibaba/qwen-image-3/edit','image',0).id,'alibaba/qwen-image-3/text-to-image');
  assert.throws(()=>selectHiggsfield(entries,'flux-pro/kontext/max/text-to-image','image',0),errorCode('unsupported_model'));
- assert.throws(()=>selectHiggsfield(entries,'bytedance/seedance-2.5/video-edit','video',0),errorCode('unsupported_model'));
  assert.equal(buildHiggsfieldInput(entry('lightricks/ltx-2.5/text-to-video/pro'),{...base,duration:undefined}).duration,6);
 });
 
@@ -45,12 +47,13 @@ test('every supported official schema accepts its documented defaults and requir
   const info=describeHiggsfield(item);if(!info.supported)continue;
   const properties=item.schema.properties;
   const value=(key:string,fallback:unknown)=>properties[key]?.default??properties[key]?.enum?.[0]??fallback;
-  const refs=info.capabilities.requiredInputs.some(name=>info.capabilities.referenceFields.includes(name))?[reference]:[];
-  assert.doesNotThrow(()=>buildHiggsfieldInput(item,{...base,aspectRatio:String(value('aspect_ratio','16:9')),resolution:String(value('resolution','1K')),duration:Number(value('duration',5)),references:refs}),item.id);
+  const {references,videos}=needed(info);
+  assert.doesNotThrow(()=>buildHiggsfieldInput(item,{...base,aspectRatio:String(value('aspect_ratio','16:9')),resolution:String(value('resolution','1K')),duration:Number(value('duration',5)),references,videos}),item.id);
   accepted++;
  }
- assert.equal(accepted,68);
- assert.equal(describeHiggsfield(entry('bytedance/seedance-2.5/video-edit')).supported,false);
+ assert.equal(accepted,entries.length-1);
+ assert.equal(describeHiggsfield(entry('bytedance/seedance-2.5/video-edit')).capabilities.videoReferences?.min,1);
+ assert.throws(()=>buildHiggsfieldInput(entry('bytedance/seedance-2.5/video-edit'),base),/parte de um vídeo/);
  assert.ok(describeHiggsfield(entry('bytedance/seedance-2.5/reference-to-video')).capabilities.requiredInputs.includes('image_urls'));
  assert.throws(()=>buildHiggsfieldInput(entry('bytedance/seedance-2.5/reference-to-video'),base),errorCode('missing_references'));
 });
@@ -133,8 +136,8 @@ test('all supported video routes expose and submit their native audio toggle, in
   const p=item.schema.properties;
   assert.equal(info.capabilities.audio,p.generate_audio?.type==='boolean'||p.sound?.enum?.includes('on')===true,item.id);
   if(!info.capabilities.audio)continue;
-  const refs=info.capabilities.requiredInputs.some(name=>info.capabilities.referenceFields.includes(name))?[reference]:[];
-  const settings={...base,aspectRatio:p.aspect_ratio?.default??p.aspect_ratio?.enum?.[0]??'16:9',resolution:p.resolution?.default??p.resolution?.enum?.[0]??'1K',duration:Number(p.duration?.default??p.duration?.enum?.[0]??5),references:refs};
+  const {references,videos}=needed(info);
+  const settings={...base,aspectRatio:p.aspect_ratio?.default??p.aspect_ratio?.enum?.[0]??'16:9',resolution:p.resolution?.default??p.resolution?.enum?.[0]??'1K',duration:Number(p.duration?.default??p.duration?.enum?.[0]??5),references,videos};
   for(const generateAudio of [true,false]){const body=buildHiggsfieldInput(item,{...settings,generateAudio});assert.equal(body[p.generate_audio?'generate_audio':'sound'],p.generate_audio?generateAudio:generateAudio?'on':'off',item.id);}
   tested++;
  }
@@ -155,4 +158,13 @@ test('signed reference upload sends the exact Content-Length required by object 
  });
  const result=await provider.submit(generationSchema.parse({provider:'higgsfield',kind:'video',model:'bytedance/seedance-2.5/image-to-video',prompt:base.prompt,resolution:'720p',duration:10,generateAudio:true,references:[`data:image/png;base64,${png.toString('base64')}`]}),new AbortController().signal);
  assert.equal(result.request_id,'test-accepted');assert.equal(submitted,1);
+});
+
+test('SOUL V2 recebe imagem, SOUL Cinema não, e nenhum campo vazio é enviado',()=>{
+ const {body,route}=(()=>{const chosen=selectHiggsfield(entries,'higgsfield-ai/soul/v2/standard','image',1);return{route:chosen.id,body:buildHiggsfieldInput(chosen,{...base,resolution:'720p',references:[reference]})};})();
+ assert.equal(route,'higgsfield-ai/soul/v2/image-to-image');assert.ok(JSON.stringify(body).includes(reference));
+ assert.deepEqual(describeHiggsfield(entry('higgsfield-ai/soul/cinema')).capabilities.referenceFields,[]);
+ for(const item of entries){const info=describeHiggsfield(item);if(!info.supported)continue;const p=item.schema.properties,{references,videos}=needed(info);
+  const made=buildHiggsfieldInput(item,{...base,aspectRatio:String(p.aspect_ratio?.default??p.aspect_ratio?.enum?.[0]??'16:9'),resolution:String(p.resolution?.default??p.resolution?.enum?.[0]??'1K'),duration:Number(p.duration?.default??p.duration?.enum?.[0]??5),references,videos});
+  assert.equal(Object.values(made).some(value=>value===null||value===undefined),false,item.id);}
 });

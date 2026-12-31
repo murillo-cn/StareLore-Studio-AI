@@ -33,7 +33,7 @@ import { useGeneration } from './lib/useGeneration';
 import { api, downloadFile } from './lib/api';
 import { uploadFile } from './features/studio/studioApi';
 import { loadModelCatalog, type ProviderSettings } from './lib/modelCatalog';
-import { PROVIDER_NAMES, modelSettings, type CatalogModel, type ModelProvider } from '../shared/modelCatalog';
+import { PROVIDER_NAMES, missingInput, modelSettings, type CatalogModel, type ModelProvider } from '../shared/modelCatalog';
 import { ModelCatalogContext } from './lib/modelCatalog-context';
 import { restoreProjectArchive } from './lib/projectArchives';
 import './features/settings/settings.css';
@@ -83,7 +83,7 @@ export default function App() {
         let active = true;
         void Promise.all(['image', 'video'].map(async kind => {
             const catalog = await loadModelCatalog(kind);
-            const usable = catalog.models.filter(model => (!catalog.connected.length || catalog.connected.includes(model.provider)) && model.supported !== false && !(model.capabilities?.requiredInputs ?? []).some(input => model.capabilities?.referenceFields?.includes(input)));
+            const usable = catalog.models.filter(model => (!catalog.connected.length || catalog.connected.includes(model.provider)) && model.supported !== false && !missingInput(model, 0, 0));
             const model = usable.find(model => /text-to-(image|video)$/.test(model.id)) ?? usable[0];
             return { kind, model, models: catalog.models };
         })).then(entries => { if (active) { setDefaultModels(Object.fromEntries(entries.map(entry => [entry.kind, entry.model]))); setCatalogModels(entries.flatMap(entry => entry.models)); } }).catch(() => { if (active) { setDefaultModels({}); setCatalogModels([]); } });

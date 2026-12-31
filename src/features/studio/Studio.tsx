@@ -129,7 +129,7 @@ export function Studio() {
         if (film) return compose(file.projectId, mode, { ...base, kind: 'video', ...(base.kind === 'video' ? {} : { model: DEFAULT_MODELS[mode].video, provider: 'higgsfield' }), videos });
         let model = base.model; const route = routeFor(catalog.current.filter(item => item.kind === base.kind && item.provider === base.provider), model, references.length, videos.length);
         // SOUL Cinema e parecidos só leem texto. Com referência, troca por um modelo que a aceite.
-        if (route?.capabilities?.referenceFields?.length === 0) { model = base.provider === 'higgsfield' ? base.kind === 'image' ? 'xai/grok-imagine-image-2.0' : 'bytedance/seedance-2.5/text-to-video' : modelOn(catalog.current, base.provider, base.kind, undefined, references.length)?.model.id ?? base.model; notify('Troquei o modelo: o anterior não aceita imagem de referência.'); }
+        if (route?.capabilities?.referenceFields?.length === 0) { model = modelOn(catalog.current, base.provider, base.kind, route, references.length)?.model.id ?? base.model; notify('Troquei o modelo: o anterior não aceita imagem de referência.'); }
         compose(file.projectId, mode, { ...base, model, references });
       } catch (cause) { notify(message(cause)); }
     };

@@ -76,7 +76,7 @@ test('default HTTP runtime persists private credentials across clean process res
   try{
     running=await start();
     const catalog=await(await fetch(`${running.base}/api/models?provider=higgsfield&kind=image`)).text();
-    assert.equal(JSON.parse(catalog).models.length,15);assert.equal(catalog.includes('fake-private-http'),false);
+    assert.equal(JSON.parse(catalog).models.length,23);assert.equal(catalog.includes('fake-private-http'),false);
     for(const provider of ['openrouter','higgsfield']){
       const response:Response=await fetch(`${running.base}/api/settings`,{method:'POST',headers,body:JSON.stringify({provider,apiKey:`fake-private-http-${provider}`})});
       assert.equal(response.status,200);const text=await response.text();assert.equal(text.includes('fake-private-http'),false);assert.equal(JSON.parse(text).providers[provider].source,'stored');

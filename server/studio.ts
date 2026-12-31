@@ -45,7 +45,11 @@ export function createStudioRoutes({ store, library, generation, providers, acco
     if (path === '/trash' && method === 'GET') return ok({ items: await library.trashList() });
     if (path === '/trash/restore' && method === 'POST') return ok(await library.restore(z.object({ id: z.string().max(4000) }).parse(await readJson(request)).id));
     if (path === '/costs' && method === 'GET') return ok({ rows: await library.costs() });
-    if (path === '/estimate' && method === 'POST') return ok({ cost: await providers.estimate(generationSchema.parse(await readJson(request))) });
+    if (path === '/estimate' && method === 'POST') {
+      try { return ok({ cost: await providers.estimate(generationSchema.parse(await readJson(request))) }); }
+      // Não ter preço antes de gerar é uma resposta possível, não uma falha: a tela mostra o motivo.
+      catch (error) { if (error instanceof HttpError && error.code?.startsWith('price_')) return ok({ cost: null, error: error.message }); throw error; }
+    }
     if (path === '/accounts' && method === 'GET') return ok(await accounts.list(url.searchParams.has('fresh')));
     if (path === '/accounts/setup' && method === 'POST') { await accounts.setup(await readJson(request)); return ok({ opened: true }); }
     if (path === '/accounts/balance' && method === 'PUT') { await accounts.type(await readJson(request)); return ok(await accounts.list()); }

@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.12.0 (2026-12-31)
+
+- Modelos favoritos no topo da lista. Mais 56 modelos e rotas do Higgsfield, incluindo editar vídeo e SOUL V2 com imagem. O app confere o que cada modelo aceita e, quando não aceita, avisa e oferece outro. Preço na maioria dos modelos que mostravam preço indisponível; quando não existe antes de gerar, mostra o motivo.
+
 ## 1.11.0 (2026-12-31)
 
 - Atualização com andamento na tela: uma janela mostra a porcentagem do download e outra mostra a instalação. O Estúdio abre de novo sozinho no fim.

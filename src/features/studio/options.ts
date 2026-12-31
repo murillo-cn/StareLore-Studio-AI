@@ -1,3 +1,4 @@
+import { missingInput, type CatalogModel } from '../../../shared/modelCatalog';
 import type { StudioMode } from '../../../shared/studio';
 // Direções de cinema adaptadas do OpenStudio (MIT, © 2026 Antonio Erdeljac).
 export type Choice = { id: string; name: string; direction: string };
@@ -92,12 +93,16 @@ export const DEFAULT_MODELS = {
   cinema: { image: 'higgsfield-ai/soul/cinema', video: 'higgsfield/cinema-studio/4.0' },
 };
 /** Seedance, Kling, Wan… têm uma rota por tipo de entrada; a certa depende de quantas referências há. */
-export function routeFor<T extends { id: string; supported?: boolean; capabilities?: { referenceFields?: string[]; videoReferences?: { max: number } } }>(models: T[], id: string, references: number, videos = 0): T | undefined {
-  const current = models.find(model => model.id === id), match = /^(.*\/)(text-to|image-to|reference-to)-(video|image)(.*)$/.exec(id);
-  if (!match) return current;
+export function routeFor<T extends Pick<CatalogModel, 'id' | 'canonicalId' | 'supported' | 'capabilities'>>(models: T[], id: string, references: number, videos = 0): T | undefined {
+  const current = models.find(model => model.id === id);
+  const fits = (model: T) => model.supported !== false && (!references || model.capabilities?.referenceFields?.length !== 0) && (!videos || (model.capabilities?.videoReferences?.max ?? 0) >= videos) && !missingInput(model, references, videos);
+  // Outra rota do mesmo modelo que aceite estas entradas: "Editar imagens", "Image to image"…
+  const sibling = () => current?.canonicalId ? models.find(model => model.canonicalId === current.canonicalId && fits(model)) : undefined;
+  const match = /^(.*\/)(text-to|image-to|reference-to)-(video|image)(.*)$/.exec(id);
+  if (!match) return current && !fits(current) ? sibling() ?? current : current;
   const wanted = videos ? ['reference-to'] : references === 0 ? ['text-to'] : references === 1 ? ['image-to', 'reference-to'] : ['reference-to', 'image-to'];
   for (const input of wanted) { const model = models.find(item => item.id === `${match[1]}${input}-${match[3]}${match[4]}` && item.supported !== false); if (model) return model; }
-  return current;
+  return current && !fits(current) ? sibling() ?? current : current;
 }
 export const STATUS = { none: { label: 'Sem status', color: '#6e7076' }, review: { label: 'Para revisar', color: '#FACC15' }, progress: { label: 'Em andamento', color: '#60A5FA' }, approved: { label: 'Aprovado', color: '#4ADE80' }, rejected: { label: 'Reprovado', color: '#f87171' } } as const;
 const number = (value: number, digits: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: digits });

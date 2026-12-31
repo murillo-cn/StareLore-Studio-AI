@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-09-26",
+  "verifiedAt": "2026-12-31",
   "sourceUrl": "https://docs.higgsfield.ai/docs/models",
   "models": [
     {
@@ -41,7 +41,7 @@
             "type": "string"
           },
           "style_strength": {
-            "default": 1.0,
+            "default": 1,
             "maximum": 1,
             "minimum": 0,
             "title": "Style Strength",
@@ -84,7 +84,7 @@
             "title": "Custom Reference Id"
           },
           "custom_reference_strength": {
-            "default": 1.0,
+            "default": 1,
             "maximum": 1,
             "minimum": 0,
             "title": "Custom Reference Strength",
@@ -188,7 +188,7 @@
             "title": "Custom Reference Id"
           },
           "custom_reference_strength": {
-            "default": 1.0,
+            "default": 1,
             "maximum": 1,
             "minimum": 0,
             "title": "Custom Reference Strength",
@@ -201,7 +201,7 @@
             "type": "string"
           },
           "style_strength": {
-            "default": 1.0,
+            "default": 1,
             "maximum": 1,
             "minimum": 0,
             "title": "Style Strength",
@@ -296,7 +296,7 @@
             "title": "Custom Reference Id"
           },
           "custom_reference_strength": {
-            "default": 1.0,
+            "default": 1,
             "maximum": 1,
             "minimum": 0,
             "title": "Custom Reference Strength",
@@ -1701,7 +1701,8 @@
           "resolution": {
             "enum": [
               "720p",
-              "480p"
+              "480p",
+              "1080p"
             ],
             "type": "string",
             "title": "Resolution",
@@ -1710,7 +1711,6 @@
         },
         "additionalProperties": false
       },
-      "documentationSha256": "42a6c47c5b88714540f11350118d00eadce2145b4a997fa9294a4d476e9f812e",
       "usageNotes": "* Use higgsfield/genjutsu/motion-transfer/v1.0 for new integrations. The legacy endpoint higgsfiled/genjutsu/motion-transfer/v1.0 remains callable for existing clients but is hidden from model discovery.\n* The source video must be at least 4 seconds. Videos longer than 30 seconds are trimmed to 30 seconds; output duration follows the prepared source video.\n* Provide 1–8 image references. The prompt is optional and defaults to an empty string.",
       "outputExample": {
         "status": "completed",
@@ -1763,7 +1763,8 @@
           "resolution": {
             "enum": [
               "720p",
-              "480p"
+              "480p",
+              "1080p"
             ],
             "type": "string",
             "title": "Resolution",
@@ -1772,7 +1773,6 @@
         },
         "additionalProperties": false
       },
-      "documentationSha256": "e107eb48e9cb8963a7dc2b9a242c12d420003b263139e14d523f435dfce7703f",
       "usageNotes": "* Use higgsfield/genjutsu/object-swap/v1.0 for new integrations. The legacy endpoint higgsfiled/genjutsu/object-swap/v1.0 remains callable for existing clients but is hidden from model discovery.\n* The source video must be at least 4 seconds. Videos longer than 30 seconds are trimmed to 30 seconds; output duration follows the prepared source video.\n* Provide 1–8 image references. The prompt is optional and defaults to an empty string.\n* The source video must contain at least 409,600 pixels per frame (width × height).",
       "outputExample": {
         "status": "completed",
@@ -2015,6 +2015,11 @@
           "prompt"
         ],
         "properties": {
+          "draft": {
+            "type": "boolean",
+            "default": false,
+            "description": "Generate a 480p MP4 draft with standard bitrate for later finalization."
+          },
           "prompt": {
             "type": "string",
             "minLength": 1,
@@ -2029,7 +2034,9 @@
           "resolution": {
             "enum": [
               "480p",
-              "720p"
+              "720p",
+              "1080p",
+              "4k"
             ],
             "type": "string",
             "default": "720p"
@@ -2069,7 +2076,6 @@
         },
         "additionalProperties": false
       },
-      "documentationSha256": "ef126522c0e115783413a81fc7b32d87d620b7008048b890a4492f78eb1e4fad",
       "usageNotes": "* Use publicly accessible media URLs; asset:// references are rejected for these endpoints.\n* Provide a nonblank prompt. This endpoint does not use media inputs; use the image-to-video or reference-to-video endpoint instead.",
       "outputExample": {
         "status": "completed",
@@ -2092,6 +2098,11 @@
           "image_url"
         ],
         "properties": {
+          "draft": {
+            "type": "boolean",
+            "default": false,
+            "description": "Generate a 480p MP4 draft with standard bitrate for later finalization."
+          },
           "prompt": {
             "type": "string",
             "minLength": 1,
@@ -2110,7 +2121,9 @@
           "resolution": {
             "enum": [
               "480p",
-              "720p"
+              "720p",
+              "1080p",
+              "4k"
             ],
             "type": "string",
             "default": "720p"
@@ -2134,7 +2147,6 @@
         },
         "additionalProperties": false
       },
-      "documentationSha256": "afc126df4672f91e007346e9cb36d8cee2b9e4697d5bba70c04dbbf6f63f80f6",
       "usageNotes": "* Use publicly accessible media URLs; asset:// references are rejected for these endpoints.\n* The prompt is optional. Output framing follows image\\_url; end\\_image\\_url is the optional last frame.",
       "outputExample": {
         "status": "completed",
@@ -2172,6 +2184,11 @@
         "type": "object",
         "required": [],
         "properties": {
+          "draft": {
+            "type": "boolean",
+            "default": false,
+            "description": "Generate a 480p MP4 draft with standard bitrate for later finalization."
+          },
           "prompt": {
             "type": "string",
             "minLength": 1,
@@ -2204,7 +2221,9 @@
           "resolution": {
             "enum": [
               "480p",
-              "720p"
+              "720p",
+              "1080p",
+              "4k"
             ],
             "type": "string",
             "default": "720p"
@@ -2245,7 +2264,6 @@
         },
         "additionalProperties": false
       },
-      "documentationSha256": "364d3ec6df146e91c3a5e6320744a6542b121b97ea212ed81a7f26c60b65c3b6",
       "usageNotes": "* Use publicly accessible media URLs; asset:// references are rejected for these endpoints.\n* Provide at least one nonempty reference array: image\\_urls, video\\_urls or audio\\_urls. Audio-only references are supported by this schema and preprocessing path.\n* Reference media are limited to 30 images, 10 videos and 10 audio files, with at most 50 items total. Video duration and audio duration are normalized separately to at most 30 seconds total per media type.",
       "outputExample": {
         "status": "completed",
@@ -2269,6 +2287,11 @@
           "video_url"
         ],
         "properties": {
+          "draft": {
+            "type": "boolean",
+            "default": false,
+            "description": "Generate a 480p MP4 draft with standard bitrate for later finalization."
+          },
           "prompt": {
             "type": "string",
             "minLength": 1,
@@ -2299,7 +2322,9 @@
           "resolution": {
             "enum": [
               "480p",
-              "720p"
+              "720p",
+              "1080p",
+              "4k"
             ],
             "type": "string",
             "default": "720p"
@@ -2328,7 +2353,6 @@
         },
         "additionalProperties": false
       },
-      "documentationSha256": "52ae869b3fe1838ec5d036503e99a91d2cc7ef7610f585490880c95eaf71e4a9",
       "usageNotes": "* Use publicly accessible media URLs; asset:// references are rejected for these endpoints.\n* The source video\\_url counts toward the 10-video limit, so include at most 9 additional video\\_urls. At most 50 media items are accepted across the source video and all reference arrays.\n* Videos and audio may be trimmed or padded during preprocessing to fit their respective 30-second total budgets. Output framing follows the source video.\n* Do not send duration: this endpoint derives output duration from the processed source video. The main video is normalized to at least 4 seconds.",
       "outputExample": {
         "status": "completed",
@@ -2352,6 +2376,11 @@
           "video_url"
         ],
         "properties": {
+          "draft": {
+            "type": "boolean",
+            "default": false,
+            "description": "Generate a 480p MP4 draft with standard bitrate for later finalization."
+          },
           "prompt": {
             "type": "string",
             "minLength": 1,
@@ -2388,7 +2417,9 @@
           "resolution": {
             "enum": [
               "480p",
-              "720p"
+              "720p",
+              "1080p",
+              "4k"
             ],
             "type": "string",
             "default": "720p"
@@ -2417,7 +2448,6 @@
         },
         "additionalProperties": false
       },
-      "documentationSha256": "d8f21d3686435e01f033774cf537602ea82008ed87686e9e6eac156e760b0cd4",
       "usageNotes": "* Use publicly accessible media URLs; asset:// references are rejected for these endpoints.\n* The source video\\_url counts toward the 10-video limit, so include at most 9 additional video\\_urls. At most 50 media items are accepted across the source video and all reference arrays.\n* Videos and audio may be trimmed or padded during preprocessing to fit their respective 30-second total budgets. Output framing follows the source video.\n* duration is an integer from 4 to 30 seconds, with default 5.",
       "outputExample": {
         "status": "completed",
@@ -6984,6 +7014,4443 @@
         "video": {
           "url": "https://example.com/output.mp4"
         }
+      }
+    },
+    {
+      "id": "higgsfield/ads-studio/v1.0",
+      "name": "Ads Studio — Generate",
+      "kind": "image",
+      "family": "Ads Studio",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/ads-studio/generate",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "niche": {
+            "type": "string",
+            "default": "",
+            "maxLength": 1000
+          },
+          "prompt": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 8000,
+            "minLength": 1
+          },
+          "language": {
+            "type": "string",
+            "default": "",
+            "maxLength": 80
+          },
+          "batch_size": {
+            "type": "integer",
+            "default": 1,
+            "maximum": 8,
+            "minimum": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^https?://",
+              "maxLength": 8192,
+              "minLength": 1
+            },
+            "default": [],
+            "maxItems": 10
+          },
+          "aspect_ratio": {
+            "enum": [
+              "1:1",
+              "4:5",
+              "5:4",
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4",
+              "21:9",
+              "3:2",
+              "2:3",
+              "2:1",
+              "1:2",
+              "3:1",
+              "1:3"
+            ],
+            "type": "string",
+            "default": "1:1"
+          },
+          "target_audience": {
+            "type": "string",
+            "default": "",
+            "maxLength": 2000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "kling-image/v4.0/text-to-image",
+      "name": "Kling Image 4.0 — Text to image",
+      "kind": "image",
+      "family": "Kling Image 4.0",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-image/v4.0/text-to-image",
+      "schema": {
+        "type": "object",
+        "title": "Kling Image 4.0 Text to Image",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "maxLength": 50000,
+            "minLength": 1
+          },
+          "resolution": {
+            "enum": [
+              "2k",
+              "4k",
+              "8k"
+            ],
+            "type": "string",
+            "default": "2k"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4",
+              "3:2",
+              "2:3",
+              "21:9",
+              "auto"
+            ],
+            "type": "string",
+            "default": "auto"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "kling-image/v4.0/edit",
+      "name": "Kling Image 4.0 — Edit images",
+      "kind": "image",
+      "family": "Kling Image 4.0",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-image/v4.0/edit",
+      "schema": {
+        "type": "object",
+        "title": "Kling Image 4.0 Image Edit",
+        "required": [
+          "prompt",
+          "image_urls"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "maxLength": 50000,
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Reference images",
+            "maxItems": 10,
+            "minItems": 1,
+            "description": "JPG/PNG, up to 30 MB, dimensions at least 300 px and aspect ratio 2:5 to 5:2. Reference as @image_1, @image_2, etc."
+          },
+          "resolution": {
+            "enum": [
+              "2k",
+              "4k",
+              "8k"
+            ],
+            "type": "string",
+            "default": "2k"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4",
+              "3:2",
+              "2:3",
+              "21:9",
+              "auto"
+            ],
+            "type": "string",
+            "default": "auto"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "meta/muse-image-2.0/text-to-image",
+      "name": "Muse Image 2.0 — Text to image",
+      "kind": "image",
+      "family": "Muse Image 2.0",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/muse-image-2-0/text-to-image",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 600000,
+            "minLength": 1
+          },
+          "resolution": {
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "type": "string",
+            "default": "2k"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "1:1",
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4",
+              "3:2",
+              "2:3",
+              "4:5",
+              "5:4",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "9:16"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "meta/muse-image-2.0/edit",
+      "name": "Muse Image 2.0 — Edit images",
+      "kind": "image",
+      "family": "Muse Image 2.0",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/muse-image-2-0/edit",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "image_urls"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 600000,
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "type": "string",
+            "default": "2k"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "1:1",
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4",
+              "3:2",
+              "2:3",
+              "4:5",
+              "5:4",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "9:16"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "higgsfield-ai/soul/v2/image-to-image",
+      "name": "SOUL V2 — Image to image",
+      "kind": "image",
+      "family": "SOUL V2",
+      "sourceUrl": "https://console.higgsfield.ai/models/higgsfield-ai/soul/v2/image-to-image",
+      "schema": {
+        "type": "object",
+        "title": "Soul V2 Image to Image",
+        "required": [
+          "prompt",
+          "image_url"
+        ],
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "title": "Seed",
+            "default": null,
+            "maximum": 1000000,
+            "minimum": 1
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "description": "Write your prompt here"
+          },
+          "style_id": {
+            "type": "string",
+            "title": "Soul Style",
+            "format": "uuid"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Reference image",
+            "format": "uri",
+            "minLength": 1
+          },
+          "batch_size": {
+            "enum": [
+              1,
+              4
+            ],
+            "type": "integer",
+            "title": "Result images",
+            "default": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "720p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "9:16",
+              "16:9",
+              "4:3",
+              "3:4",
+              "1:1",
+              "2:3",
+              "3:2"
+            ],
+            "type": "string",
+            "title": "Aspect Ratio",
+            "default": "4:3"
+          },
+          "enhance_prompt": {
+            "type": "boolean",
+            "title": "Enhance Prompt",
+            "default": true
+          },
+          "custom_reference_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Soul ID",
+            "format": "uuid",
+            "default": null,
+            "description": "ID of a completed Soul ID trained with model_version v2 in your API account. Create one using POST /v1/custom-references."
+          },
+          "custom_reference_strength": {
+            "type": "number",
+            "title": "Soul ID strength",
+            "default": 1,
+            "maximum": 1,
+            "minimum": 0,
+            "description": "Strength of the custom reference, from 0 to 1. Used when custom_reference_id is provided."
+          }
+        }
+      }
+    },
+    {
+      "id": "bytedance/seedream/v5.0/pro/text-to-image",
+      "name": "Seedream 5.0 Pro — Text to image",
+      "kind": "image",
+      "family": "Seedream 5.0 Pro",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedream/v5.0/pro/text-to-image",
+      "schema": {
+        "type": "object",
+        "title": "Seedream 5.0 Pro Text to Image",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "minLength": 1
+          },
+          "resolution": {
+            "enum": [
+              "1k",
+              "1.5k",
+              "2k"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "2k"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "1:1",
+              "4:3",
+              "16:9",
+              "3:2",
+              "21:9",
+              "3:4",
+              "9:16",
+              "2:3"
+            ],
+            "type": "string",
+            "title": "Aspect Ratio",
+            "default": "1:1"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedream/v5.0/pro/edit",
+      "name": "Seedream 5.0 Pro — Edit images",
+      "kind": "image",
+      "family": "Seedream 5.0 Pro",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedream/v5.0/pro/edit",
+      "schema": {
+        "type": "object",
+        "title": "Seedream 5.0 Pro Image Edit",
+        "required": [
+          "prompt",
+          "image_urls"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "title": "Image URLs",
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "1k",
+              "1.5k",
+              "2k"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "2k"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "1:1",
+              "4:3",
+              "16:9",
+              "3:2",
+              "21:9",
+              "3:4",
+              "9:16",
+              "2:3"
+            ],
+            "type": "string",
+            "title": "Aspect Ratio",
+            "default": "1:1"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "higgsfield/genjutsu/restyle/v1.0",
+      "name": "Genjutsu — Restyle",
+      "kind": "video",
+      "family": "Genjutsu",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/genjutsu/restyle",
+      "schema": {
+        "type": "object",
+        "title": "Genjutsu Restyle",
+        "required": [
+          "video_url",
+          "preset_id"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "default": "",
+            "maxLength": 10000
+          },
+          "preset_id": {
+            "type": "string",
+            "title": "Style preset",
+            "format": "uuid"
+          },
+          "video_url": {
+            "type": "string",
+            "title": "Source video",
+            "format": "uri",
+            "minLength": 1,
+            "description": "Source video, 4–30 seconds. Longer videos are trimmed to 30 seconds."
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Character images",
+            "default": [],
+            "maxItems": 5,
+            "description": "Optional character references. Leave empty to restyle the source frame."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "720p"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "higgsfield/genjutsu-light/motion-transfer/v1.0",
+      "name": "Genjutsu Light — Motion transfer",
+      "kind": "video",
+      "family": "Genjutsu Light",
+      "sourceUrl": "https://console.higgsfield.ai/models/higgsfield/genjutsu-light/motion-transfer/v1.0",
+      "schema": {
+        "type": "object",
+        "title": "MotionTransferParams",
+        "required": [
+          "video_url",
+          "image_urls"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "default": "",
+            "maxLength": 10000
+          },
+          "video_url": {
+            "type": "string",
+            "title": "Video Url",
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1
+            },
+            "title": "Image Urls",
+            "maxItems": 8,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "480p",
+              "1080p"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "720p"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "id": "higgsfield/genjutsu-light/object-swap/v1.0",
+      "name": "Genjutsu Light — Object swap",
+      "kind": "video",
+      "family": "Genjutsu Light",
+      "sourceUrl": "https://console.higgsfield.ai/models/higgsfield/genjutsu-light/object-swap/v1.0",
+      "schema": {
+        "type": "object",
+        "title": "ObjectSwapParams",
+        "required": [
+          "video_url",
+          "image_urls"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "default": "",
+            "maxLength": 10000
+          },
+          "video_url": {
+            "type": "string",
+            "title": "Video Url",
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1
+            },
+            "title": "Image Urls",
+            "maxItems": 8,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "480p",
+              "1080p"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "720p"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "id": "alibaba/happy-wan/text-to-video",
+      "name": "Happy Wan — Text to video",
+      "kind": "video",
+      "family": "Happy Wan",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan/text-to-video",
+      "schema": {
+        "type": "object",
+        "title": "Happy Wan Text to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "t2v",
+            "default": "t2v"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 45,
+            "minimum": 2,
+            "description": "Generated video duration in seconds."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "default": "auto"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan/image-to-video",
+      "name": "Happy Wan — Image to video",
+      "kind": "video",
+      "family": "Happy Wan",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan/image-to-video",
+      "schema": {
+        "if": {
+          "not": {
+            "required": [
+              "image_url"
+            ]
+          }
+        },
+        "then": {
+          "required": [
+            "end_image_url"
+          ]
+        },
+        "type": "object",
+        "title": "Happy Wan Image to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "i2v",
+            "default": "i2v"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 45,
+            "minimum": 2,
+            "description": "Generated video duration in seconds."
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "default": "auto"
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan/reference-to-video",
+      "name": "Happy Wan — Reference to video",
+      "kind": "video",
+      "family": "Happy Wan",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan/reference-to-video",
+      "schema": {
+        "if": {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "image_urls"
+                ]
+              },
+              {
+                "required": [
+                  "video_urls"
+                ]
+              }
+            ]
+          }
+        },
+        "then": {
+          "required": [
+            "audio_urls"
+          ]
+        },
+        "type": "object",
+        "title": "Happy Wan Reference to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "omni_reference",
+            "default": "omni_reference"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 45,
+            "minimum": 2,
+            "description": "Generated video duration in seconds."
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 50,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "description": "Reference videos, at most 45 seconds in total."
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "default": "auto"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan/video-edit",
+      "name": "Happy Wan — Video edit",
+      "kind": "video",
+      "family": "Happy Wan",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan/video-edit",
+      "schema": {
+        "type": "object",
+        "title": "Happy Wan Video Edit",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "video_edit",
+            "default": "video_edit"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "const": -1,
+            "default": -1,
+            "description": "Output duration follows the measured source video duration."
+          },
+          "video_url": {
+            "type": "string",
+            "title": "Input video",
+            "format": "uri",
+            "description": "The video to edit. Maximum duration: 45 seconds."
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "title": "Reference audio",
+            "maxItems": 10,
+            "minItems": 1,
+            "description": "Optional audio references to guide the edit."
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "title": "Reference images",
+            "maxItems": 50,
+            "minItems": 1,
+            "description": "Optional images to guide the edit."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan/video-extend",
+      "name": "Happy Wan — Video extend",
+      "kind": "video",
+      "family": "Happy Wan",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan/video-extend",
+      "schema": {
+        "type": "object",
+        "title": "Happy Wan Video Extend",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "video_extend",
+            "default": "video_extend"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 45,
+            "minimum": 2,
+            "description": "Generated video duration in seconds."
+          },
+          "video_url": {
+            "type": "string",
+            "title": "Input video",
+            "format": "uri",
+            "description": "The video to continue. Maximum duration: 45 seconds."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan-prime/text-to-video",
+      "name": "Happy Wan Prime — Text to video",
+      "kind": "video",
+      "family": "Happy Wan Prime",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan-prime/text-to-video",
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "dynamic_range"
+                  ]
+                },
+                {
+                  "required": [
+                    "aspect_ratio"
+                  ],
+                  "properties": {
+                    "aspect_ratio": {
+                      "enum": [
+                        "UHD",
+                        "DCI"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "prompt": {
+                  "maxLength": 20000
+                }
+              }
+            }
+          }
+        ],
+        "title": "Happy Wan Prime Text to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "t2v",
+            "default": "t2v"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 45,
+            "minimum": 2,
+            "description": "Generated video duration in seconds."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16",
+              "UHD",
+              "DCI"
+            ],
+            "type": "string",
+            "default": "auto"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan-prime/image-to-video",
+      "name": "Happy Wan Prime — Image to video",
+      "kind": "video",
+      "family": "Happy Wan Prime",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan-prime/image-to-video",
+      "schema": {
+        "if": {
+          "not": {
+            "required": [
+              "image_url"
+            ]
+          }
+        },
+        "then": {
+          "required": [
+            "end_image_url"
+          ]
+        },
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "dynamic_range"
+                  ]
+                },
+                {
+                  "required": [
+                    "aspect_ratio"
+                  ],
+                  "properties": {
+                    "aspect_ratio": {
+                      "enum": [
+                        "UHD",
+                        "DCI"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "prompt": {
+                  "maxLength": 20000
+                }
+              }
+            }
+          }
+        ],
+        "title": "Happy Wan Prime Image to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "i2v",
+            "default": "i2v"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 45,
+            "minimum": 2,
+            "description": "Generated video duration in seconds."
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16",
+              "UHD",
+              "DCI"
+            ],
+            "type": "string",
+            "default": "auto"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string"
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan-prime/reference-to-video",
+      "name": "Happy Wan Prime — Reference to video",
+      "kind": "video",
+      "family": "Happy Wan Prime",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan-prime/reference-to-video",
+      "schema": {
+        "if": {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "image_urls"
+                ]
+              },
+              {
+                "required": [
+                  "video_urls"
+                ]
+              }
+            ]
+          }
+        },
+        "then": {
+          "required": [
+            "audio_urls"
+          ]
+        },
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "dynamic_range"
+                  ]
+                },
+                {
+                  "required": [
+                    "aspect_ratio"
+                  ],
+                  "properties": {
+                    "aspect_ratio": {
+                      "enum": [
+                        "UHD",
+                        "DCI"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "prompt": {
+                  "maxLength": 20000
+                }
+              }
+            }
+          }
+        ],
+        "title": "Happy Wan Prime Reference to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "omni_reference",
+            "default": "omni_reference"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 45,
+            "minimum": 2,
+            "description": "Generated video duration in seconds."
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 50,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "description": "Reference videos, at most 45 seconds in total."
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16",
+              "UHD",
+              "DCI"
+            ],
+            "type": "string",
+            "default": "auto"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan-prime/video-edit",
+      "name": "Happy Wan Prime — Video edit",
+      "kind": "video",
+      "family": "Happy Wan Prime",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan-prime/video-edit",
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "dynamic_range"
+                  ]
+                },
+                {
+                  "required": [
+                    "aspect_ratio"
+                  ],
+                  "properties": {
+                    "aspect_ratio": {
+                      "enum": [
+                        "UHD",
+                        "DCI"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "prompt": {
+                  "maxLength": 20000
+                }
+              }
+            }
+          }
+        ],
+        "title": "Happy Wan Prime Video Edit",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "video_edit",
+            "default": "video_edit"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "const": -1,
+            "default": -1,
+            "description": "Output duration follows the measured source video duration."
+          },
+          "video_url": {
+            "type": "string",
+            "title": "Input video",
+            "format": "uri",
+            "description": "The video to edit. Maximum duration: 45 seconds."
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "title": "Reference audio",
+            "maxItems": 10,
+            "minItems": 1,
+            "description": "Optional audio references to guide the edit."
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "title": "Reference images",
+            "maxItems": 50,
+            "minItems": 1,
+            "description": "Optional images to guide the edit."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "alibaba/happy-wan-prime/video-extend",
+      "name": "Happy Wan Prime — Video extend",
+      "kind": "video",
+      "family": "Happy Wan Prime",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/happy-wan-prime/video-extend",
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "dynamic_range"
+                  ]
+                },
+                {
+                  "required": [
+                    "aspect_ratio"
+                  ],
+                  "properties": {
+                    "aspect_ratio": {
+                      "enum": [
+                        "UHD",
+                        "DCI"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "const": "4k"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "prompt": {
+                  "maxLength": 20000
+                }
+              }
+            }
+          }
+        ],
+        "title": "Happy Wan Prime Video Extend",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "video_extend",
+            "default": "video_extend"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 25000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 45,
+            "minimum": 2,
+            "description": "Generated video duration in seconds."
+          },
+          "video_url": {
+            "type": "string",
+            "title": "Input video",
+            "format": "uri",
+            "description": "The video to continue. Maximum duration: 45 seconds."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "kling-video/v4.0/text-to-video",
+      "name": "Kling 4.0 — Text to video",
+      "kind": "video",
+      "family": "Kling 4.0",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-video/v4.0/text-to-video",
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "dynamic_range"
+              ],
+              "properties": {
+                "dynamic_range": {
+                  "const": "hdr"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "enum": [
+                    "1080p",
+                    "4k"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 30,
+            "minimum": 3
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "type": "string",
+            "default": "16:9"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string",
+            "title": "Dynamic range",
+            "default": "sdr",
+            "description": "HDR requires 1080p or 4K and adds $0.047 or $0.078 per second of output video, respectively, after base-price discounts."
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "id": "kling-video/v4.0/image-to-video",
+      "name": "Kling 4.0 — Image to video",
+      "kind": "video",
+      "family": "Kling 4.0",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-video/v4.0/image-to-video",
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "dynamic_range"
+              ],
+              "properties": {
+                "dynamic_range": {
+                  "const": "hdr"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "enum": [
+                    "1080p",
+                    "4k"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "required": [
+          "image_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 30,
+            "minimum": 3
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Middle frames",
+            "maxItems": 8,
+            "description": "Intermediate frames between the first and end frames. Up to 8 images."
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string",
+            "title": "Dynamic range",
+            "default": "sdr",
+            "description": "HDR requires 1080p or 4K and adds $0.047 or $0.078 per second of output video, respectively, after base-price discounts."
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "id": "kling-video/v4.0/reference-to-video",
+      "name": "Kling 4.0 — Reference to video",
+      "kind": "video",
+      "family": "Kling 4.0",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-video/v4.0/reference-to-video",
+      "schema": {
+        "if": {
+          "required": [
+            "image_url"
+          ]
+        },
+        "else": {
+          "if": {
+            "required": [
+              "image_urls"
+            ],
+            "properties": {
+              "image_urls": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "required": [
+                "end_image_url"
+              ]
+            },
+            "else": {
+              "if": {
+                "required": [
+                  "video_urls"
+                ],
+                "properties": {
+                  "video_urls": {
+                    "minItems": 1
+                  }
+                }
+              },
+              "else": {
+                "required": [
+                  "elements"
+                ],
+                "properties": {
+                  "elements": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "dynamic_range"
+              ],
+              "properties": {
+                "dynamic_range": {
+                  "const": "hdr"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "enum": [
+                    "1080p",
+                    "4k"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 30,
+            "minimum": 3
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 7
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "maxItems": 10
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "maxItems": 5
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "9:16",
+              "1:1",
+              "adaptive"
+            ],
+            "type": "string",
+            "default": "adaptive"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string",
+            "title": "Dynamic range",
+            "default": "sdr",
+            "description": "HDR requires 1080p or 4K and adds $0.047 or $0.078 per second of output video, respectively, after base-price discounts."
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "id": "kling-video/v4.0/video-edit",
+      "name": "Kling 4.0 — Video edit",
+      "kind": "video",
+      "family": "Kling 4.0",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-video/v4.0/video-edit",
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "dynamic_range"
+              ],
+              "properties": {
+                "dynamic_range": {
+                  "const": "hdr"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "resolution"
+              ],
+              "properties": {
+                "resolution": {
+                  "enum": [
+                    "1080p",
+                    "4k"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 30,
+            "minimum": 3
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 7
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "maxItems": 10
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "maxItems": 5
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "9:16",
+              "1:1",
+              "adaptive"
+            ],
+            "type": "string",
+            "default": "adaptive"
+          },
+          "dynamic_range": {
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "type": "string",
+            "title": "Dynamic range",
+            "default": "sdr",
+            "description": "HDR requires 1080p or 4K and adds $0.047 or $0.078 per second of output video, respectively, after base-price discounts."
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "id": "kling-video/v4.0-flash/text-to-video",
+      "name": "Kling 4.0 Flash — Text to video",
+      "kind": "video",
+      "family": "Kling 4.0 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-video/v4.0-flash/text-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 20,
+            "minimum": 3,
+            "description": "Requested output duration in seconds, from 3 to 20."
+          },
+          "resolution": {
+            "enum": [
+              "720p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "type": "string",
+            "default": "16:9"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "kling-video/v4.0-flash/image-to-video",
+      "name": "Kling 4.0 Flash — Image to video",
+      "kind": "video",
+      "family": "Kling 4.0 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-video/v4.0-flash/image-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "image_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "default": ""
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 20,
+            "minimum": 3,
+            "description": "Requested output duration in seconds, from 3 to 20."
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p"
+            ],
+            "type": "string",
+            "default": "720p"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "kling-video/v4.0-flash/reference-to-video",
+      "name": "Kling 4.0 Flash — Reference to video",
+      "kind": "video",
+      "family": "Kling 4.0 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-video/v4.0-flash/reference-to-video",
+      "schema": {
+        "not": {
+          "properties": {
+            "image_url": false,
+            "image_urls": {
+              "maxItems": 0
+            },
+            "video_urls": {
+              "maxItems": 0
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 20,
+            "minimum": 3,
+            "description": "Requested output duration in seconds, from 3 to 20."
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "maxItems": 10
+          },
+          "resolution": {
+            "enum": [
+              "720p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "maxItems": 5
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "9:16",
+              "1:1",
+              "adaptive"
+            ],
+            "type": "string",
+            "default": "16:9"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "kling-video/v4.0-flash/video-edit",
+      "name": "Kling 4.0 Flash — Video edit",
+      "kind": "video",
+      "family": "Kling 4.0 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/kling-video/v4.0-flash/video-edit",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 20,
+            "minimum": 3,
+            "description": "Requested output duration in seconds, from 3 to 20."
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "maxItems": 10
+          },
+          "resolution": {
+            "enum": [
+              "720p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "maxItems": 5
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "9:16",
+              "1:1",
+              "adaptive"
+            ],
+            "type": "string",
+            "default": "16:9"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "kling-video/v4.5-preview/text-to-video",
+      "name": "Kling 4.5 Preview — Text to video",
+      "kind": "video",
+      "family": "Kling 4.5 Preview",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/kling-4-5-preview/text-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "draft": {
+            "type": "boolean",
+            "default": false,
+            "description": "Make a 480p draft. Pass its request_id to kling-video/v4.5-preview/finalize-draft to get the 1080p video."
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 52000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 45,
+            "minimum": 3,
+            "description": "Requested output duration in seconds, from 3 to 45."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p",
+            "description": "480p makes a draft, the same as draft: true."
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "default": "16:9"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "kling-video/v4.5-preview/image-to-video",
+      "name": "Kling 4.5 Preview — Image to video",
+      "kind": "video",
+      "family": "Kling 4.5 Preview",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/kling-4-5-preview/image-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "image_url"
+        ],
+        "properties": {
+          "draft": {
+            "type": "boolean",
+            "default": false,
+            "description": "Make a 480p draft. Pass its request_id to kling-video/v4.5-preview/finalize-draft to get the 1080p video."
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 52000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 45,
+            "minimum": 3,
+            "description": "Requested output duration in seconds, from 3 to 45."
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1,
+            "description": "First frame."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p",
+            "description": "480p makes a draft, the same as draft: true."
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri",
+            "minLength": 1,
+            "description": "Last frame."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "sand/magi-2/text-to-video",
+      "name": "MAGI-2 — Text to video",
+      "kind": "video",
+      "family": "MAGI-2",
+      "sourceUrl": "https://console.higgsfield.ai/models/sand/magi-2/text-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "maximum": 4294967295,
+            "minimum": 0
+          },
+          "prompt": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 20000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "resolution": {
+            "enum": [
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "default": "16:9"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "sand/magi-2/image-to-video",
+      "name": "MAGI-2 — Image to video",
+      "kind": "video",
+      "family": "MAGI-2",
+      "sourceUrl": "https://console.higgsfield.ai/models/sand/magi-2/image-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "image_url"
+        ],
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "maximum": 4294967295,
+            "minimum": 0
+          },
+          "prompt": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 20000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://[^/\\s?#]+(?:[/?#]\\S*)?$",
+            "maxLength": 8192
+          },
+          "resolution": {
+            "enum": [
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "default": "16:9"
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://[^/\\s?#]+(?:[/?#]\\S*)?$",
+            "maxLength": 8192
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "sand/magi-2/reference-to-video",
+      "name": "MAGI-2 — Reference to video",
+      "kind": "video",
+      "family": "MAGI-2",
+      "sourceUrl": "https://console.higgsfield.ai/models/sand/magi-2/reference-to-video",
+      "schema": {
+        "if": {
+          "properties": {
+            "image_urls": {
+              "maxItems": 0
+            },
+            "video_urls": {
+              "maxItems": 0
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "audio_urls"
+          ],
+          "properties": {
+            "audio_urls": {
+              "minItems": 1
+            }
+          }
+        },
+        "type": "object",
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "maximum": 4294967295,
+            "minimum": 0
+          },
+          "prompt": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 20000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://[^/\\s?#]+(?:[/?#]\\S*)?$",
+              "maxLength": 8192
+            },
+            "maxItems": 5
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://[^/\\s?#]+(?:[/?#]\\S*)?$",
+              "maxLength": 8192
+            },
+            "maxItems": 10
+          },
+          "resolution": {
+            "enum": [
+              "1080p"
+            ],
+            "type": "string",
+            "default": "1080p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://[^/\\s?#]+(?:[/?#]\\S*)?$",
+              "maxLength": 8192
+            },
+            "maxItems": 5
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "default": "16:9"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "minimax/h3-highspeed/text-to-video",
+      "name": "MiniMax H3 Highspeed — Text to video",
+      "kind": "video",
+      "family": "MiniMax H3 Highspeed",
+      "sourceUrl": "https://console.higgsfield.ai/models/minimax/h3-highspeed/text-to-video",
+      "schema": {
+        "type": "object",
+        "title": "MiniMax H3 Highspeed Text to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "maxLength": 7000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 5,
+            "maximum": 15,
+            "minimum": 4
+          },
+          "resolution": {
+            "enum": [
+              "480P",
+              "768P"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "768P"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "adaptive",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "title": "Aspect ratio",
+            "default": "auto"
+          },
+          "aigc_watermark": {
+            "type": "boolean",
+            "const": false,
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "minimax/h3-highspeed/image-to-video",
+      "name": "MiniMax H3 Highspeed — Image to video",
+      "kind": "video",
+      "family": "MiniMax H3 Highspeed",
+      "sourceUrl": "https://console.higgsfield.ai/models/minimax/h3-highspeed/image-to-video",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "required": [
+              "image_url"
+            ]
+          },
+          {
+            "required": [
+              "end_image_url"
+            ]
+          }
+        ],
+        "title": "MiniMax H3 Highspeed Image to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "maxLength": 7000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 5,
+            "maximum": 15,
+            "minimum": 4
+          },
+          "image_url": {
+            "type": "string",
+            "title": "First frame URL",
+            "format": "uri",
+            "minLength": 1
+          },
+          "resolution": {
+            "enum": [
+              "480P",
+              "768P"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "768P"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "adaptive",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "title": "Aspect ratio",
+            "default": "auto"
+          },
+          "end_image_url": {
+            "type": "string",
+            "title": "Last frame URL",
+            "format": "uri",
+            "minLength": 1
+          },
+          "aigc_watermark": {
+            "type": "boolean",
+            "const": false,
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "minimax/h3-highspeed/reference-to-video",
+      "name": "MiniMax H3 Highspeed — Reference to video",
+      "kind": "video",
+      "family": "MiniMax H3 Highspeed",
+      "sourceUrl": "https://console.higgsfield.ai/models/minimax/h3-highspeed/reference-to-video",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "required": [
+              "image_urls"
+            ],
+            "properties": {
+              "image_urls": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "video_urls"
+            ],
+            "properties": {
+              "video_urls": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "audio_urls"
+            ],
+            "properties": {
+              "audio_urls": {
+                "minItems": 1
+              }
+            }
+          }
+        ],
+        "title": "MiniMax H3 Highspeed Reference to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "maxLength": 7000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 5,
+            "maximum": 15,
+            "minimum": 4
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Reference audio",
+            "default": [],
+            "maxItems": 3
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Reference images",
+            "default": [],
+            "maxItems": 9
+          },
+          "resolution": {
+            "enum": [
+              "480P",
+              "768P"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "768P"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Reference videos",
+            "default": [],
+            "maxItems": 3
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "adaptive",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "title": "Aspect ratio",
+            "default": "auto"
+          },
+          "aigc_watermark": {
+            "type": "boolean",
+            "const": false,
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "minimax/h3-lite/text-to-video",
+      "name": "MiniMax H3 Lite — Text to video",
+      "kind": "video",
+      "family": "MiniMax H3 Lite",
+      "sourceUrl": "https://console.higgsfield.ai/models/minimax/h3-lite/text-to-video",
+      "schema": {
+        "type": "object",
+        "title": "MiniMax H3 Lite Text to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "maxLength": 7000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 5,
+            "maximum": 15,
+            "minimum": 4
+          },
+          "resolution": {
+            "enum": [
+              "480P",
+              "768P"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "768P"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "adaptive",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "title": "Aspect ratio",
+            "default": "16:9"
+          },
+          "aigc_watermark": {
+            "type": "boolean",
+            "const": false,
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "minimax/h3-lite/image-to-video",
+      "name": "MiniMax H3 Lite — Image to video",
+      "kind": "video",
+      "family": "MiniMax H3 Lite",
+      "sourceUrl": "https://console.higgsfield.ai/models/minimax/h3-lite/image-to-video",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "required": [
+              "image_url"
+            ]
+          },
+          {
+            "required": [
+              "end_image_url"
+            ]
+          }
+        ],
+        "title": "MiniMax H3 Lite Image to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "maxLength": 7000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 5,
+            "maximum": 15,
+            "minimum": 4
+          },
+          "image_url": {
+            "type": "string",
+            "title": "First frame URL",
+            "format": "uri",
+            "minLength": 1
+          },
+          "resolution": {
+            "enum": [
+              "480P",
+              "768P"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "768P"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "auto",
+              "adaptive",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "title": "Aspect ratio",
+            "default": "16:9"
+          },
+          "end_image_url": {
+            "type": "string",
+            "title": "Last frame URL",
+            "format": "uri",
+            "minLength": 1
+          },
+          "aigc_watermark": {
+            "type": "boolean",
+            "const": false,
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "minimax/h3-lite/reference-to-video",
+      "name": "MiniMax H3 Lite — Reference to video",
+      "kind": "video",
+      "family": "MiniMax H3 Lite",
+      "sourceUrl": "https://console.higgsfield.ai/models/minimax/h3-lite/reference-to-video",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "required": [
+              "image_urls"
+            ],
+            "properties": {
+              "image_urls": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "video_urls"
+            ],
+            "properties": {
+              "video_urls": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "audio_urls"
+            ],
+            "properties": {
+              "audio_urls": {
+                "minItems": 1
+              }
+            }
+          }
+        ],
+        "title": "MiniMax H3 Lite Reference to Video",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "pattern": "\\S",
+            "maxLength": 7000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 5,
+            "maximum": 15,
+            "minimum": 4
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Reference audio",
+            "default": [],
+            "maxItems": 3
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Reference images",
+            "default": [],
+            "maxItems": 9
+          },
+          "resolution": {
+            "enum": [
+              "480P",
+              "768P"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "768P"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1
+            },
+            "title": "Reference videos",
+            "default": [],
+            "maxItems": 3
+          },
+          "aspect_ratio": {
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string",
+            "title": "Aspect ratio",
+            "default": "16:9"
+          },
+          "aigc_watermark": {
+            "type": "boolean",
+            "const": false,
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "meta/muse-video-2.0/text-to-video",
+      "name": "Muse Video 2.0 — Text to video",
+      "kind": "video",
+      "family": "Muse Video 2.0",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/muse-video-2-0/text-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 32000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "resolution": {
+            "enum": [
+              "720p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4",
+              "1:1",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "16:9"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "meta/muse-video-2.0/reference-to-video",
+      "name": "Muse Video 2.0 — Reference to video",
+      "kind": "video",
+      "family": "Muse Video 2.0",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/muse-video-2-0/reference-to-video",
+      "schema": {
+        "not": {
+          "properties": {
+            "audio_urls": {
+              "maxItems": 0
+            },
+            "image_urls": {
+              "maxItems": 0
+            },
+            "video_urls": {
+              "maxItems": 0
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 32000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 5
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 20
+          },
+          "resolution": {
+            "enum": [
+              "720p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "default": [],
+            "maxItems": 5
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4",
+              "1:1",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "16:9"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "meta/muse-video-2.0/edit",
+      "name": "Muse Video 2.0 — Video edit",
+      "kind": "video",
+      "family": "Muse Video 2.0",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/muse-video-2-0/edit",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 32000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 20
+          },
+          "resolution": {
+            "enum": [
+              "720p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4",
+              "1:1",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "16:9"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "meta/muse-video-2.0/extend",
+      "name": "Muse Video 2.0 — Video extend",
+      "kind": "video",
+      "family": "Muse Video 2.0",
+      "sourceUrl": "https://docs.higgsfield.ai/docs/models/muse-video-2-0/extend",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 32000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "default": 10,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 5
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 20
+          },
+          "resolution": {
+            "enum": [
+              "720p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 5
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4",
+              "1:1",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "16:9"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "pixverse/v7/text-to-video",
+      "name": "PixVerse V7 — Text to video",
+      "kind": "video",
+      "family": "PixVerse V7",
+      "sourceUrl": "https://console.higgsfield.ai/models/pixverse/v7/text-to-video",
+      "schema": {
+        "type": "object",
+        "title": "PixVerse V7 Text to Video Playground",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "maxLength": 20000,
+            "minLength": 1,
+            "description": "Describe the scene, movement and sound."
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 5,
+            "maximum": 60,
+            "minimum": 3,
+            "description": "Length of the video in seconds."
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p",
+              "2K"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "720p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4",
+              "3:2",
+              "2:3",
+              "21:9"
+            ],
+            "type": "string",
+            "title": "Aspect ratio",
+            "default": "16:9"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "title": "Generate audio",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "pixverse/v7/image-to-video",
+      "name": "PixVerse V7 — Image to video",
+      "kind": "video",
+      "family": "PixVerse V7",
+      "sourceUrl": "https://console.higgsfield.ai/models/pixverse/v7/image-to-video",
+      "schema": {
+        "type": "object",
+        "title": "PixVerse V7 Image to Video Playground",
+        "required": [
+          "prompt",
+          "image_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "maxLength": 20000,
+            "minLength": 1,
+            "description": "Describe how the first frame should move and what should be heard."
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 5,
+            "maximum": 60,
+            "minimum": 3,
+            "description": "Length of the video in seconds."
+          },
+          "image_url": {
+            "type": "string",
+            "title": "First frame",
+            "format": "uri"
+          },
+          "resolution": {
+            "enum": [
+              "480p",
+              "720p",
+              "1080p",
+              "2K"
+            ],
+            "type": "string",
+            "title": "Resolution",
+            "default": "720p"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "title": "Generate audio",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/text-to-video",
+      "name": "Seedance 2.6 — Text to video",
+      "kind": "video",
+      "family": "Seedance 2.6",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/text-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "16:9"
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "output_format": {
+            "enum": [
+              "mp4",
+              "mov"
+            ],
+            "type": "string",
+            "default": "mp4"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/image-to-video",
+      "name": "Seedance 2.6 — Image to video",
+      "kind": "video",
+      "family": "Seedance 2.6",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/image-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "image_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/reference-to-video",
+      "name": "Seedance 2.6 — Reference to video",
+      "kind": "video",
+      "family": "Seedance 2.6",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/reference-to-video",
+      "schema": {
+        "if": {
+          "required": [
+            "image_urls"
+          ]
+        },
+        "else": {
+          "if": {
+            "required": [
+              "video_urls"
+            ]
+          },
+          "else": {
+            "required": [
+              "audio_urls"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 30,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "16:9"
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/video-edit",
+      "name": "Seedance 2.6 — Video edit",
+      "kind": "video",
+      "family": "Seedance 2.6",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/video-edit",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 30,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 9,
+            "minItems": 1
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/video-extend",
+      "name": "Seedance 2.6 — Video extend",
+      "kind": "video",
+      "family": "Seedance 2.6",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/video-extend",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 30,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 9,
+            "minItems": 1
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/flash/text-to-video",
+      "name": "Seedance 2.6 Flash — Text to video",
+      "kind": "video",
+      "family": "Seedance 2.6 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/flash/text-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "16:9"
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "output_format": {
+            "enum": [
+              "mp4",
+              "mov"
+            ],
+            "type": "string",
+            "default": "mp4"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/flash/image-to-video",
+      "name": "Seedance 2.6 Flash — Image to video",
+      "kind": "video",
+      "family": "Seedance 2.6 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/flash/image-to-video",
+      "schema": {
+        "type": "object",
+        "required": [
+          "image_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "end_image_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/flash/reference-to-video",
+      "name": "Seedance 2.6 Flash — Reference to video",
+      "kind": "video",
+      "family": "Seedance 2.6 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/flash/reference-to-video",
+      "schema": {
+        "if": {
+          "required": [
+            "image_urls"
+          ]
+        },
+        "else": {
+          "if": {
+            "required": [
+              "video_urls"
+            ]
+          },
+          "else": {
+            "required": [
+              "audio_urls"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 5,
+            "minItems": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 5,
+            "minItems": 1
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16",
+              "21:9"
+            ],
+            "type": "string",
+            "default": "16:9"
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/flash/video-edit",
+      "name": "Seedance 2.6 Flash — Video edit",
+      "kind": "video",
+      "family": "Seedance 2.6 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/flash/video-edit",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 5,
+            "minItems": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 4,
+            "minItems": 1
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "bytedance/seedance-2.6/flash/video-extend",
+      "name": "Seedance 2.6 Flash — Video extend",
+      "kind": "video",
+      "family": "Seedance 2.6 Flash",
+      "sourceUrl": "https://console.higgsfield.ai/models/bytedance/seedance-2.6/flash/video-extend",
+      "schema": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Write your prompt here"
+          },
+          "duration": {
+            "type": "integer",
+            "default": 5,
+            "maximum": 30,
+            "minimum": 4
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 5,
+            "minItems": 1
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 10,
+            "minItems": 1
+          },
+          "resolution": {
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "type": "string",
+            "default": "720p"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 4,
+            "minItems": 1
+          },
+          "bitrate_mode": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "type": "string",
+            "default": "high"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false
       }
     }
   ]

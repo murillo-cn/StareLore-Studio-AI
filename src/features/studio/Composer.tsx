@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Accounts, Cost, GenerationRecord, StudioFile, StudioMode } from '../../../shared/studio';
 
-import { PROVIDER_IDS, PROVIDER_NAMES, modelDisplayName, modelOn, modelSettings, videoDurationChoices, type CatalogModel, type ModelProvider } from '../../../shared/modelCatalog';
+import { PROVIDER_IDS, PROVIDER_NAMES, missingInput, modelDisplayName, modelOn, modelSettings, videoDurationChoices, type CatalogModel, type ModelProvider } from '../../../shared/modelCatalog';
 import { api } from '../../lib/api';
 import { DurationPicker, QualityPicker, RatioPicker, Stepper } from '../../components/Options';
 import { Icon } from '../../components/Icon';
@@ -58,18 +58,22 @@ export function Composer({ projectId, folders, mode, models, configured, account
   const filmProblem = !films.length ? '' : !limits ? 'Este modelo não aceita vídeo de referência.' : films.length > limits.max ? `Este modelo aceita até ${limits.max} ${limits.max === 1 ? 'vídeo' : 'vídeos'}.` : !measured ? ''
     : lengths.seconds.some(seconds => seconds !== undefined && (seconds < (limits.minSeconds ?? 0) - .05 || seconds > (limits.maxSeconds ?? Infinity) + .05)) ? `Cada vídeo precisa ter de ${limits.minSeconds ?? 1} a ${limits.maxSeconds ?? 'muitos'} segundos neste modelo.`
     : total > (limits.totalSeconds ?? Infinity) + .05 ? `A soma dos vídeos passa de ${limits.totalSeconds} segundos.` : '';
+  const caps = model?.capabilities, acceptsReference = !caps?.referenceFields || caps.referenceFields.length > 0 || !!routeFor(available, draft.model, 1)?.capabilities?.referenceFields?.length;
+  const missing = missingInput(model, draft.references.length, films.length);
+  const imageProblem = draft.references.length && !acceptsReference ? model?.id === 'higgsfield-ai/soul/cinema' ? 'O SOUL Cinema só recebe imagem no site do Higgsfield. Pela chave de API, eles não aceitam.' : 'Este modelo não aceita imagem de referência.' : '';
+  const problem = imageProblem || filmProblem || (missing === 'video' ? 'Este modelo parte de um vídeo. Adicione um em Referência.' : missing === 'image' ? 'Este modelo parte de uma imagem. Adicione uma em Referência.' : '');
   // Oferece um modelo que aceite: o mesmo em outra conta ou, se não houver, um equivalente.
-  const swaps = filmProblem && (!limits || films.length > limits.max) ? [draft.provider, ...PROVIDER_IDS.filter(id => id !== draft.provider).sort((a, b) => Number(configured[b]) - Number(configured[a]))].map(provider => ({ provider, found: modelOn(models, provider, 'video', model, draft.references.length, films.length) })) : [];
-  const swap = swaps.find(item => item.found?.same && configured[item.provider]) ?? swaps.find(item => item.found);
+  const swaps = imageProblem || filmProblem && (!limits || films.length > limits.max) ? [draft.provider, ...PROVIDER_IDS.filter(id => id !== draft.provider).sort((a, b) => Number(configured[b]) - Number(configured[a]))].map(provider => ({ provider, found: modelOn(models, provider, draft.kind, model, draft.references.length, films.length) })) : [];
+  const swap = swaps.find(item => item.found?.same && configured[item.provider]) ?? swaps.find(item => item.found && configured[item.provider]) ?? swaps.find(item => item.found);
   const settings = model ? modelSettings(model, { aspectRatio: draft.aspectRatio, resolution: draft.resolution, count: 1, duration: draft.duration, generateAudio: draft.generateAudio }) : { aspectRatio: draft.aspectRatio, resolution: draft.resolution, duration: draft.duration, generateAudio: draft.generateAudio };
-  const caps = model?.capabilities, durations = model ? videoDurationChoices(model) : [], acceptsReference = !caps?.referenceFields || caps.referenceFields.length > 0 || !!routeFor(available, draft.model, 1)?.capabilities?.referenceFields?.length;
+  const durations = model ? videoDurationChoices(model) : [];
   const request = { provider: draft.provider, kind: draft.kind, model: model?.id ?? draft.model, prompt: composePrompt(draft.prompt, mode, draft.kind, draft.choices), aspectRatio: settings.aspectRatio, resolution: settings.resolution, ...(settings.duration === undefined ? {} : { duration: settings.duration }), ...(settings.generateAudio === undefined ? {} : { generateAudio: settings.generateAudio }), count: 1, references: draft.references, ...filmInput, projectId, studio: { mode, basePrompt: draft.prompt.trim(), choices: draft.choices, ...(draft.title.trim() ? { title: draft.title.trim() } : {}), ...(draft.folder.trim() ? { folder: draft.folder.trim() } : {}) } };
   // O preço depende dos parâmetros, não do texto; sem prompt ainda dá para estimar.
   const quoteKey = JSON.stringify({ ...request, prompt: '', studio: undefined });
-  const ready = (configured[draft.provider] || pricesWithoutKey(draft.provider)) && !!model && measured && !filmProblem;
+  const ready = (configured[draft.provider] || pricesWithoutKey(draft.provider)) && !!model && measured && !problem;
   useEffect(() => {
     if (!ready) return; let active = true;
-    const timer = setTimeout(() => { const body = { ...JSON.parse(quoteKey) as object, prompt: latest.current.prompt.trim() || 'cena' }; void studio<{ cost: Cost | null }>('/estimate', 'POST', body).then(result => active && setQuote({ key: quoteKey, cost: result.cost })).catch(error => active && setQuote({ key: quoteKey, cost: null, error: message(error) })); }, 500);
+    const timer = setTimeout(() => { const body = { ...JSON.parse(quoteKey) as object, prompt: latest.current.prompt.trim() || 'cena' }; void studio<{ cost: Cost | null; error?: string }>('/estimate', 'POST', body).then(result => active && setQuote({ key: quoteKey, ...result })).catch(error => active && setQuote({ key: quoteKey, cost: null, error: message(error) })); }, 500);
     return () => { active = false; clearTimeout(timer); };
   }, [quoteKey, ready]);
   const price = quote?.key === quoteKey ? quote : null;
@@ -102,8 +106,7 @@ export function Composer({ projectId, folders, mode, models, configured, account
     if (!draft.prompt.trim()) return notify('Escreva o que você quer ver na cena.');
     if (!configured[draft.provider]) return onConnect();
     if (sending) return notify('Espere a referência terminar de carregar.');
-    if (filmProblem) return notify(filmProblem);
-    if (draft.references.length && !acceptsReference) return notify('Este modelo não aceita imagem de referência. Troque o modelo ou remova a imagem.');
+    if (problem) return notify(problem);
     if (!model && draft.provider !== 'openrouter') { setPicker('model'); return notify('Este modelo saiu do catálogo. Escolha outro.'); }
     setBusy(true); let started = 0;
     try { for (let take = 0; take < draft.takes; take++) { await api('/generate', { method: 'POST', body: JSON.stringify({ ...request, requestId: crypto.randomUUID() }) }); started++; onStarted(); } }
@@ -113,14 +116,14 @@ export function Composer({ projectId, folders, mode, models, configured, account
   const switchKind = (kind: 'image' | 'video') => { const other = draft.provider === 'higgsfield' ? undefined : modelOn(models, draft.provider, kind, undefined, draft.references.length); set({ kind, model: other?.model.id ?? DEFAULT_MODELS.cinema[kind], provider: other ? draft.provider : 'higgsfield' }); };
   return <section className={`st-composer ${dragging ? 'dragging' : ''}`} aria-label="Criar" onDragOver={event => { event.preventDefault(); event.stopPropagation(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); event.stopPropagation(); setDragging(false); void addFiles([...event.dataTransfer.files]); }}>
     <div className="st-composer-main">
-      <button className="st-chip st-model" aria-label="Modelo" onClick={() => setPicker('model')}><ModelLogo model={draft.model}/><span>{model?.name.split(' — ')[0] ?? modelDisplayName(draft.model)}</span><Icon name="chevron-down" size={11}/></button>
+      <button className="st-chip st-model" aria-label="Modelo" onClick={() => setPicker('model')}><ModelLogo model={draft.model}/><span>{model ? model.canonicalId || model.name : modelDisplayName(draft.model)}</span><Icon name="chevron-down" size={11}/></button>
       <ProviderChip provider={draft.provider} accounts={accounts} configured={configured} routes={routes} takes={draft.takes} short={short} onPick={(provider, route) => set({ provider, model: route.model.id })}/>
       {short && <span className="st-short" role="status">Saldo menor que o preço</span>}
       {mode === 'cinema' && <div className="st-kind" role="group" aria-label="Tipo">{([['video', 'Vídeo'], ['image', 'Imagem']] as const).map(([kind, label]) => <button key={kind} className={draft.kind === kind ? 'on' : ''} aria-pressed={draft.kind === kind} onClick={() => draft.kind !== kind && switchKind(kind)}>{label}</button>)}</div>}
       {mode !== 'imagem' && <button className="st-look" onClick={() => setPicker(mode === 'cinema' ? 'genre' : 'preset')}><img src={mode === 'cinema' ? `/arte/generos/${genre.id}.jpg` : `/arte/movimentos/${preset.id}.jpg`} alt=""/><span><small>{mode === 'cinema' ? 'Gênero' : 'Câmera'}</small>{mode === 'cinema' ? genre.name : preset.name}</span></button>}
       <div className="st-write">
         <div className="st-refs"><Menu label="Adicionar referência" className="st-add" trigger={<><Icon name="plus" size={14}/>{!draft.references.length && !films.length && (draft.kind === 'video' ? 'Imagem ou vídeo' : 'Referência')}</>} items={[{ label: 'Do computador', value: 'upload', icon: 'upload' }, { label: 'Dos meus projetos', value: 'pick', icon: 'folder' }]} onSelect={value => value === 'upload' ? input.current?.click() : setPicker('reference')}/>{draft.references.map((url, index) => <span key={url + index}><img src={url} alt={`Referência ${index + 1}`}/><button aria-label={`Remover referência ${index + 1}`} onClick={() => set({ references: draft.references.filter((_, item) => item !== index) })}><Icon name="close" size={10}/></button></span>)}{films.map((url, index) => <span key={url} className="st-film"><video src={`${url}#t=0.1`} muted preload="metadata" aria-label={`Vídeo de referência ${index + 1}`}/>{measured && !!lengths.seconds[index] && <small>{Math.round(lengths.seconds[index]!)}s</small>}<button aria-label={`Remover vídeo ${index + 1}`} onClick={() => set({ videos: draft.videos.filter(item => item !== url) })}><Icon name="close" size={10}/></button></span>)}{sending > 0 && <em role="status">Carregando…</em>}</div>
-        {filmProblem && <p className="st-film-note" role="status">{filmProblem}{swap?.found && <button onClick={() => set({ kind: 'video', provider: swap.provider, model: swap.found!.model.id })}>Usar {swap.found.model.name.split(' — ')[0]} no {PROVIDER_NAMES[swap.provider]}</button>}</p>}
+        {problem && <p className="st-film-note" role="status">{problem}{swap?.found && <button onClick={() => set({ provider: swap.provider, model: swap.found!.model.id })}>Usar {swap.found.model.canonicalId ?? swap.found.model.name} no {PROVIDER_NAMES[swap.provider]}</button>}</p>}
         <textarea aria-label="Prompt" placeholder={mode === 'cinema' ? 'Descreva o plano: quem, onde, o que acontece' : mode === 'video' ? 'Descreva o vídeo' : 'Descreva a imagem'} value={draft.prompt} maxLength={15000} rows={4} onChange={event => set({ prompt: event.target.value })} onPaste={event => { const files = [...event.clipboardData.files]; if (files.length) { event.preventDefault(); void addFiles(files); } }} onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void generate(); } }}/>
       </div>
     <div className="st-chips">
@@ -134,7 +137,8 @@ export function Composer({ projectId, folders, mode, models, configured, account
       <Stepper label="Takes" icon="layers" className="st-chip" value={draft.takes} max={4} onChange={takes => set({ takes })}/>
     </div>
     </div>
-    <button className="st-generate" disabled={busy} onClick={() => void generate()}><strong>{!configured[draft.provider] ? 'Conectar chave' : busy ? 'Enviando…' : 'Gerar'}</strong>{ready && <small title={price?.error}>{price ? price.cost ? `${price.cost.estimated ? '≈ ' : ''}${money(price.cost, draft.takes)}` : 'preço indisponível' : 'calculando…'}</small>}</button>
+    {ready && price?.error && <p className="st-price-note" role="status">{price.error}</p>}
+    <button className="st-generate" disabled={busy} onClick={() => void generate()}><strong>{!configured[draft.provider] ? 'Conectar chave' : busy ? 'Enviando…' : 'Gerar'}</strong>{ready && <small title={price?.error}>{price ? price.cost ? `${price.cost.estimated ? '≈ ' : ''}${money(price.cost, draft.takes)}` : 'sem preço antes' : 'calculando…'}</small>}</button>
     <input ref={input} type="file" accept={`image/png,image/jpeg,image/webp${draft.kind === 'video' ? ',video/mp4,video/quicktime,video/webm,.mov' : ''}`} multiple hidden onChange={event => { void addFiles([...event.target.files ?? []]); event.target.value = ''; }}/>
     <ChoiceGrid title="Gênero" open={picker === 'genre'} onClose={() => setPicker(null)} folder="generos" choices={CINEMA[0].choices} value={genre.id} onChange={value => set({ choices: { ...draft.choices, genre: value } })}/>
     <ChoiceGrid title="Movimento de câmera" open={picker === 'preset'} onClose={() => setPicker(null)} folder="movimentos" choices={PRESETS} value={preset.id} onChange={value => set({ choices: { ...draft.choices, preset: value } })}/>

@@ -10,6 +10,7 @@ import {providerErrorMessage} from './providerErrors.js';
 import { ASSISTANT_IDS, MAX_VIDEO_SECONDS, type VideoLimits } from '../shared/modelCatalog.js';
 import type { Assistants } from './assistants.js';
 import { buildMagnificInput, magnificCost, magnificCreation, magnificModels, magnificPath, magnificTablePrice, selectMagnific } from './magnific.js';
+import { byUsage, higgsfieldCost } from './higgsfieldPricing.js';
 import { openRouterImageCost, openRouterVideoCost } from './openrouterPricing.js';
 import { buildVidLabInput, describeVidLab, readVidLab, vidLabCost, vidLabResult, type VidLabModel } from './vidlab.js';
 
@@ -94,6 +95,7 @@ export class Providers {
   private openRouterParameters = new Map<string,OpenRouterParameters>();
   private openRouterPrices = new Map<string, unknown>();
   private vidlab?: { expires: number; models: VidLabModel[] };
+  private quotes = new Map<string, { expires: number; cost: Promise<Cost | null> }>();
   private magnificPrices?: { expires: number; table: Json };
   private higgsfield:HiggsfieldCatalog;
   constructor(private credentials: ProviderAuthorization, private request: typeof fetch = fetch, private assistants?: Assistants) {this.higgsfield=new HiggsfieldCatalog();}
@@ -141,7 +143,8 @@ export class Providers {
           const parameterKey=`${kind}:${String(item.id)}`;
           this.openRouterPrices.set(parameterKey,item.pricing_skus);
           if(parameters)this.openRouterParameters.set(parameterKey,parameters);else this.openRouterParameters.delete(parameterKey);
-          return {id:String(item.id),name:String(item.name??item.id),provider,kind,...(capabilities?{capabilities}:{})};
+          const needsVideo=Array.isArray(item.required_input_modalities)&&item.required_input_modalities.includes('video');
+          return {id:String(item.id),name:String(item.name??item.id),provider,kind,...(needsVideo?{supported:false,unavailableReason:'Este modelo parte de um vídeo, e o app ainda não envia vídeo ao OpenRouter.'}:{}),...(capabilities?{capabilities}:{})};
         });
         this.cache.set(key, { expires: Date.now() + 300_000, models });
         return { models, source: 'live' };
@@ -234,28 +237,54 @@ export class Providers {
   }
 
   /** Preço para exatamente estes parâmetros, no provedor escolhido. Não gera nada e não cobra. */
-  async estimate(input: GenerationRequest): Promise<Cost | null> {
+  estimate(input: GenerationRequest): Promise<Cost | null> {
+    // A mesma pergunta vem de várias telas ao mesmo tempo: guarda por alguns minutos para não bater no limite do provedor.
+    const { provider, kind, model, aspectRatio, resolution, duration, generateAudio, count, videoSeconds } = input;
+    const key = JSON.stringify([this.configured(provider), provider, kind, model, aspectRatio, resolution, duration, generateAudio, count, videoSeconds, input.references.map(item => item.startsWith('https://')), input.videos?.length]);
+    const known = this.quotes.get(key);
+    if (known && known.expires > Date.now()) return known.cost;
+    const cost = this.quote(input);
+    if (this.quotes.size > 500) this.quotes.clear();
+    this.quotes.set(key, { expires: Date.now() + 300_000, cost });
+    cost.catch(() => { if (this.quotes.get(key)?.cost === cost) this.quotes.delete(key); });
+    return cost;
+  }
+  /** Consulta de preço é grátis: se o provedor pedir calma (429), espera e pergunta de novo. */
+  private async price(provider: Provider, path: string, body?: unknown, authenticated = true): Promise<Json> {
+    for (let attempt = 0; ; attempt++) {
+      try { return await this.json(provider, path, body === undefined ? 'GET' : 'POST', body, undefined, authenticated); }
+      catch (error) { if (!(error instanceof HttpError) || error.status !== 429 || attempt === this.waits.length) throw error; await new Promise(resolve => setTimeout(resolve, this.waits[attempt])); }
+    }
+  }
+  /** Espera entre as tentativas; os testes zeram. */
+  waits = [1500, 4000, 8000];
+  private async quote(input: GenerationRequest): Promise<Cost | null> {
     if (input.kind === 'motion') return null;
     if (input.videos?.length && input.provider !== 'vidlab' && input.provider !== 'higgsfield') throw new HttpError(400, NO_VIDEO, 'unsupported_references');
-    if (input.provider === 'vidlab') return vidLabCost(await this.json('vidlab', '/estimate', 'POST', buildVidLabInput(await this.vidlabModel(input), stoodIn(input)), undefined, false));
+    if (input.provider === 'vidlab') return vidLabCost(await this.price('vidlab', '/estimate', buildVidLabInput(await this.vidlabModel(input), stoodIn(input)), false));
     if (input.provider === 'magnific') {
       const model = selectMagnific(input.model, input.kind), path = magnificPath(model), body = buildMagnificInput(model, { ...input, references: input.references.map(standIn) });
-      if (input.references.every(reference => reference.startsWith('https://'))) return magnificCost(await this.json('magnific', `${path}?dry_run=true`, 'POST', body));
-      if (!this.magnificPrices || this.magnificPrices.expires < Date.now()) this.magnificPrices = { expires: Date.now() + 600_000, table: await this.json('magnific', '/v2/credit-prices') };
+      if (input.references.every(reference => reference.startsWith('https://'))) return magnificCost(await this.price('magnific', `${path}?dry_run=true`, body));
+      if (!this.magnificPrices || this.magnificPrices.expires < Date.now()) this.magnificPrices = { expires: Date.now() + 600_000, table: await this.price('magnific', '/v2/credit-prices') };
       return magnificTablePrice(this.magnificPrices.table, path, body);
     }
     if (input.provider === 'openrouter') {
-      if (input.kind === 'image') return openRouterImageCost(await this.json('openrouter', `/images/models/${input.model.split('/').map(encodeURIComponent).join('/')}/endpoints`, 'GET', undefined, undefined, false), input);
+      if (input.kind === 'image') {
+        const cost = openRouterImageCost(await this.price('openrouter', `/images/models/${input.model.split('/').map(encodeURIComponent).join('/')}/endpoints`, undefined, false), input);
+        if (!cost) throw byUsage('OpenRouter');
+        return cost;
+      }
       await this.models('openrouter', 'video');
-      return openRouterVideoCost(this.openRouterPrices.get(`video:${input.model}`), input);
+      const table = this.openRouterPrices.get(`video:${input.model}`);
+      if (!table) throw new HttpError(503, 'O OpenRouter não informou os preços agora. Tente de novo em instantes.', 'price_unavailable');
+      const cost = openRouterVideoCost(table, input);
+      if (!cost) throw byUsage('OpenRouter');
+      return cost;
     }
     const catalog = await this.higgsfield.entries();
     const model = selectHiggsfield(catalog.entries, input.model, input.kind, input.references.length, input.videos?.length);
     const body = buildHiggsfieldInput(model, stoodIn(input));
-    const result = await this.json('higgsfield', `/estimate/${model.id}`, 'POST', body);
-    const number = (value: unknown) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : undefined;
-    const credits = number(result.credits), usd = number(result.usd);
-    return credits === undefined && usd === undefined ? null : { ...(credits === undefined ? {} : { credits }), ...(usd === undefined ? {} : { usd }), estimated: true };
+    return higgsfieldCost(await this.price('higgsfield', `/estimate/${model.id}`, body), body, input.videoSeconds);
   }
 
   /** Baixa um resultado do provedor. Nenhuma chave é enviada para o servidor de arquivos. */

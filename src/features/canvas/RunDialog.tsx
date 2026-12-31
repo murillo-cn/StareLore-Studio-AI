@@ -9,14 +9,14 @@ import { referencesOf, videosOf } from '../../lib/useGeneration';
 import { money } from '../studio/options';
 import { Modal } from '../../components/ui';
 
-type Price = { cost: Cost | null } | null;
+type Price = { cost: Cost | null; error?: string } | null;
 /** Vários blocos de uma vez gastam de uma vez: mostra o preço de cada um e só gera com o ok. */
 export function RunDialog({ nodes, project, onClose, onRun }: { nodes: CanvasNode[]; project: Project; onClose: () => void; onRun: () => void }) {
   const { t } = useI18n(), [prices, setPrices] = useState<Record<string, Price>>({}), [first] = useState({ nodes, project });
   useEffect(() => {
     let active = true;
     for (const node of first.nodes) void videoInput(videosOf(first.project, node.id)).then(films => api<{ cost: Cost | null }>('/studio/estimate', { method: 'POST', body: JSON.stringify({ provider: node.provider, kind: node.kind, model: node.model, prompt: node.prompt, aspectRatio: node.aspectRatio, resolution: node.resolution, count: 1, references: referencesOf(first.project, node.id), ...films, ...(node.kind === 'video' && node.duration !== undefined ? { duration: node.duration } : {}), ...(node.kind === 'video' && node.generateAudio !== undefined ? { generateAudio: node.generateAudio } : {}) }) }))
-      .catch(() => ({ cost: null })).then(price => { if (active) setPrices(current => ({ ...current, [node.id]: price })); });
+      .catch((cause: unknown) => ({ cost: null, error: cause instanceof Error ? cause.message : undefined })).then(price => { if (active) setPrices(current => ({ ...current, [node.id]: price })); });
     return () => { active = false; };
   }, [first]);
   const text = (cost: Cost, times: number) => `${cost.estimated ? '≈ ' : ''}${money(cost, times)}`;
@@ -24,7 +24,7 @@ export function RunDialog({ nodes, project, onClose, onRun }: { nodes: CanvasNod
   // Créditos de provedores diferentes nunca se somam.
   const totals = providers.flatMap(provider => { const costs = nodes.filter(node => node.provider === provider).flatMap(node => { const cost = prices[node.id]?.cost; return cost ? [{ cost, times: node.count }] : []; }); if (!costs.length) return []; const add = (key: 'credits' | 'usd') => costs.every(item => item.cost[key] === undefined) ? {} : { [key]: costs.reduce((sum, item) => sum + (item.cost[key] ?? 0) * item.times, 0) }; return [{ provider, cost: { ...add('credits'), ...add('usd'), estimated: costs.some(item => item.cost.estimated) } as Cost }]; });
   return <Modal open onOpenChange={open => { if (!open) onClose(); }} title={t('Gerar {count} blocos?', { count: nodes.length })} description={t('Cada bloco é cobrado pelo provedor dele.')}>
-    <ul className="run-list">{nodes.map(node => { const price = prices[node.id]; return <li key={node.id}><span><strong>{node.title}</strong><small>{PROVIDER_NAMES[node.provider]} · {modelDisplayName(node.model)}{node.count > 1 ? ` · ${node.count}×` : ''}</small></span><em>{!price ? t('calculando…') : price.cost ? text(price.cost, node.count) : t('preço indisponível')}</em></li>; })}</ul>
+    <ul className="run-list">{nodes.map(node => { const price = prices[node.id]; return <li key={node.id}><span><strong>{node.title}</strong><small>{PROVIDER_NAMES[node.provider]} · {modelDisplayName(node.model)}{node.count > 1 ? ` · ${node.count}×` : ''}</small>{price?.error && <small>{t(price.error)}</small>}</span><em>{!price ? t('calculando…') : price.cost ? text(price.cost, node.count) : t('sem preço antes')}</em></li>; })}</ul>
     {totals.map(({ provider, cost }) => <p className="run-total" key={provider}><span>{t('Total')} · {PROVIDER_NAMES[provider]}</span><strong>{text(cost, 1)}</strong></p>)}
     {done && unknown > 0 && <p className="run-warning">{t('{count} sem preço: o total real vai ser maior.', { count: unknown })}</p>}
     <div className="dialog-actions"><button className="button" onClick={onClose}>{t('Cancelar')}</button><button className="button primary" disabled={!done} onClick={onRun}>{done ? t('Gerar {count} blocos', { count: nodes.length }) : t('calculando…')}</button></div>

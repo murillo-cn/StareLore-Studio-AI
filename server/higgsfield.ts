@@ -1,6 +1,7 @@
 import {Ajv2020, type ValidateFunction} from 'ajv/dist/2020.js';
 import {readFileSync} from 'node:fs';
 import {HttpError} from './errors.js';
+import type {VideoLimits} from '../shared/modelCatalog.js';
 
 type Json = Record<string, any>;
 export interface HiggsfieldEntry {id:string;name:string;kind:'image'|'video';sourceUrl:string;schema:Json;canonicalId?:string;family?:string}
@@ -12,7 +13,7 @@ const basicInputs=new Set(['prompt','aspect_ratio','resolution','duration','num_
 const docsOrigin='https://docs.higgsfield.ai';
 
 
-function property(schema:Json):Json {const variants=schema.anyOf??schema.oneOf;return Array.isArray(variants)?{...schema,...variants.find(item=>item.type!=='null')}:schema;}
+function property(schema:Json):Json {const variants=schema.anyOf??schema.oneOf;const chosen=Array.isArray(variants)?{...schema,...variants.find(item=>item.type!=='null')}:schema;return Array.isArray(chosen.type)?{...chosen,type:chosen.type.find((item:string)=>item!=='null')}:chosen;}
 function validator(schema:Json){let result=validators.get(schema);if(!result){result=ajv.compile(schema);validators.set(schema,result);}return result;}
 function strings(value:unknown):string[]{return Array.isArray(value)?value.filter((item):item is string=>typeof item==='string'):[];}
 function defaultValue(schema:Json){return schema.const!==undefined?schema.const:schema.default;}
@@ -20,8 +21,10 @@ function isImageField(name:string,schema:Json){const p=property(schema);return(i
 export function identity(entry:HiggsfieldEntry){
  if(entry.canonicalId)return entry.canonicalId;
  const [base,...variants]=entry.name.split(' — ');
+ // Editar e estender partem de um vídeo pronto: são outra ferramenta, não outra rota do mesmo modelo.
+ const task=/video-edit$|muse-video[^/]*\/edit$/.test(entry.id)?'Editar vídeo':/extend$/.test(entry.id)?'Estender vídeo':'';
  const variant=variants.join(' ').replace(/\b(?:text to image|image to image|text to video|image to video|reference to video|generate and edit|generate|edit images?|video edit|video extend|first(?: and)? last frames?|image reference|video reference)\b/gi,'').replace(/[·—]+/g,' ').replace(/\s+/g,' ').trim();
- return [entry.family??base,variant].filter(Boolean).join(' ').replace(/\s+API$/i,'').trim();
+ return [entry.family??base,variant,task].filter(Boolean).join(' ').replace(/\s+API$/i,'').trim();
 }
 
 function requirements(schema:Json,referenceFields:string[]){
@@ -43,20 +46,63 @@ function audioControl(properties:Record<string,Json>){
  if(sound.enum?.includes('on')&&sound.enum.includes('off'))return{field:'sound',on:'on',off:'off'};
  return undefined;
 }
+const sampleImage='https://example.com/a.png',sampleVideo='https://example.com/a.mp4';
+function videoFields(properties:Record<string,Json>){
+ const single=property(properties.video_url??{}).type==='string',list=property(properties.video_urls??{});
+ return{single,list:list.type==='array'?Number(list.maxItems??1):0};
+}
+function defaultsOf(properties:Record<string,Json>){
+ const body:Json={};
+ // Um padrão nulo quer dizer "não envie": o provedor recusa null em campo numérico.
+ for(const[name,schema]of Object.entries(properties)){const value=defaultValue(property(schema));if(value!==undefined&&value!==null)body[name]=structuredClone(value);}
+ return body;
+}
+/** Jeitos de encaixar as mídias nos campos do modelo, do mais ao menos comum. O schema oficial decide qual vale. */
+function placements(entry:HiggsfieldEntry,images:string[],videos:string[]):Json[]{
+ const properties=entry.schema.properties as Record<string,Json>;const fields=Object.keys(properties).filter(name=>isImageField(name,properties[name]));
+ const video=videoFields(properties);let films:Json={};
+ if(videos.length){
+  if(videos.length>(video.single?1:0)+video.list)return[];
+  const rest=video.single?videos.slice(1):videos;
+  films={...(video.single?{video_url:videos[0]}:{}),...(rest.length?{video_urls:rest}:{})};
+ }
+ if(!images.length)return[films];
+ const array=imageArrays.find(name=>fields.includes(name)),first=imageSingles.find(name=>fields.includes(name)&&!/(?:end|last)/.test(name)),last=imageSingles.find(name=>fields.includes(name)&&/(?:end|last)/.test(name));
+ return[
+  ...(array?[{[array]:images}]:[]),
+  ...(first&&images.length===1?[{[first]:images[0]}]:[]),
+  ...(first&&last&&images.length===2?[{[first]:images[0],[last]:images[1]}]:[]),
+  ...(first&&array&&images.length>1?[{[first]:images[0],[array]:images.slice(1)}]:[]),
+ ].map(images=>({...images,...films}));
+}
+function accepts(entry:HiggsfieldEntry,images:number,videos:number){
+ const defaults={...defaultsOf(entry.schema.properties),...(entry.schema.properties.prompt?{prompt:'cena'}:{})};
+ return placements(entry,Array(images).fill(sampleImage),Array(videos).fill(sampleVideo)).some(media=>validator(entry.schema)({...defaults,...media}));
+}
 export function describeHiggsfield(entry:HiggsfieldEntry){
  const properties=(entry.schema?.properties??{})as Record<string,Json>;const referenceFields=Object.keys(properties).filter(name=>isImageField(name,properties[name]));
  let requiredInputs=strings(entry.schema?.required);let unavailableReason:string|undefined;
  try{requiredInputs=requirements(entry.schema,referenceFields);validator(entry.schema);}catch{unavailableReason='O schema oficial deste modelo ainda não está disponível.';}
- const unsupported=requiredInputs.filter(name=>!basicInputs.has(name)&&!referenceFields.includes(name)&&defaultValue(property(properties[name]??{}))===undefined);
+ const video=entry.kind==='video'?videoFields(properties):{single:false,list:0},videoMax=(video.single?1:0)+video.list;let videoMin=0;
+ if(!unavailableReason&&entry.schema?.properties){
+  const text=accepts(entry,0,0),image=accepts(entry,1,0),film=!!videoMax&&accepts(entry,0,1),both=!!videoMax&&accepts(entry,1,1);
+  if(!text&&!image&&(film||both))videoMin=1;
+  // Alternativas ("imagem ou vídeo ou áudio") não são exigências: o que vale é o que o schema aceita de fato.
+  requiredInputs=requiredInputs.filter(name=>basicInputs.has(name)||defaultValue(property(properties[name]??{}))!==undefined);
+  if(!text&&(image&&!videoMin||!film&&both))requiredInputs.push(referenceFields.find(name=>strings(entry.schema.required).includes(name))??referenceFields[0]);
+  if(videoMin)requiredInputs.push(video.single?'video_url':'video_urls');
+  if(!text&&!image&&!film&&!both)unavailableReason='Este fluxo exige entradas que o editor ainda não oferece.';
+ }
+ const unsupported=requiredInputs.filter(name=>!basicInputs.has(name)&&!referenceFields.includes(name)&&!/^video_urls?$/.test(name)&&defaultValue(property(properties[name]??{}))===undefined);
  if(unsupported.length)unavailableReason='Este fluxo exige entradas que o editor ainda não oferece.';
  if(/(?:\/train(?:ing)?|soul-id)/i.test(entry.id))unavailableReason='Este fluxo é de treinamento, não de geração de mídia.';
  if(!entry.schema?.properties)unavailableReason='O schema oficial deste modelo ainda não está disponível.';
  const values=(field:string)=>property(properties[field]??{}).enum??[];
  const countField=['num_images','num_outputs','n','batch_size'].find(name=>properties[name]);const countSchema=property(properties[countField??'']??{});const durationSchema=property(properties.duration??{});
  const audioField=entry.kind==='video'?audioControl(properties):undefined;const audio=!!audioField;
- const defaults={...(audio?{generateAudio:defaultValue(property(properties[audioField!.field]))===undefined?true:defaultValue(property(properties[audioField!.field]))===audioField!.on}:{}),aspectRatio:defaultValue(property(properties.aspect_ratio??{})),resolution:defaultValue(property(properties.resolution??{})),duration:defaultValue(durationSchema)!==undefined?Number(defaultValue(durationSchema)):undefined,count:countField?defaultValue(countSchema)??1:1};
+ const defaults={...(audio?{generateAudio:defaultValue(property(properties[audioField!.field]))===undefined?true:defaultValue(property(properties[audioField!.field]))===audioField!.on}:{}),aspectRatio:defaultValue(property(properties.aspect_ratio??{})),resolution:defaultValue(property(properties.resolution??{})),duration:Number(defaultValue(durationSchema))>0?Number(defaultValue(durationSchema)):undefined,count:countField?defaultValue(countSchema)??1:1};
  const counts=countField?(Array.isArray(countSchema.enum)?countSchema.enum.filter((n:unknown)=>typeof n==='number'&&n>=1&&n<=4):[1,2,3,4].filter(n=>n>=(countSchema.minimum??1)&&n<=(countSchema.maximum??4))):[1];
- return{id:entry.id,name:entry.name,provider:'higgsfield' as const,kind:entry.kind,canonicalId:identity(entry),supported:!unavailableReason,...(unavailableReason?{unavailableReason}:{}),capabilities:{...(entry.kind==='video'?{audio}:{}),requiredInputs,referenceFields,...(entry.kind==='video'&&property(properties.video_urls??{}).type==='array'?{videoReferences:{max:property(properties.video_urls).maxItems??1,mb:100,types:['video/mp4','video/quicktime']}}:{}),aspectRatios:values('aspect_ratio'),resolutions:values('resolution'),durations:values('duration').map(Number).filter(Number.isFinite),durationRange:properties.duration?{min:durationSchema.minimum,max:durationSchema.maximum}:undefined,counts,defaults,sourceUrl:entry.sourceUrl}};
+ return{id:entry.id,name:entry.name,provider:'higgsfield' as const,kind:entry.kind,canonicalId:identity(entry),supported:!unavailableReason,...(unavailableReason?{unavailableReason}:{}),capabilities:{...(entry.kind==='video'?{audio}:{}),requiredInputs,referenceFields,...(videoMax?{videoReferences:{max:videoMax,...(videoMin?{min:videoMin}:{}),mb:100,types:['video/mp4','video/quicktime']} as VideoLimits}:{}),aspectRatios:values('aspect_ratio'),resolutions:values('resolution'),durations:values('duration').map(Number).filter(Number.isFinite),durationRange:properties.duration&&durationSchema.const===undefined?{min:durationSchema.minimum,max:durationSchema.maximum}:undefined,counts,defaults,sourceUrl:entry.sourceUrl}};
 }
 
 function preferred(schema:Json,value:unknown,field:string){const p=property(schema);const choices=Array.isArray(p.enum)?p.enum:undefined;let candidate=value;
@@ -71,10 +117,9 @@ function preferred(schema:Json,value:unknown,field:string){const p=property(sche
 
 export function buildHiggsfieldInput(entry:HiggsfieldEntry,input:{prompt:string;aspectRatio:string;resolution:string;duration?:number;generateAudio?:boolean;count:number;references:string[];videos?:string[]}){
  const videos=input.videos??[];const description=describeHiggsfield(entry);if(!description.supported)throw new HttpError(400,description.unavailableReason!,'unsupported_model');
- const properties=entry.schema.properties as Record<string,Json>;const body:Json={};
- for(const[name,schema]of Object.entries(properties)){const value=defaultValue(property(schema));if(value!==undefined)body[name]=structuredClone(value);}
+ const properties=entry.schema.properties as Record<string,Json>;const body=defaultsOf(properties);
  const proposed:Json={prompt:input.prompt,aspect_ratio:input.aspectRatio,resolution:input.resolution,duration:input.duration,num_images:input.count,num_outputs:input.count,n:input.count,batch_size:input.count};
- for(const[name,value]of Object.entries(proposed))if(value!==undefined&&properties[name]){const selected=preferred(properties[name],value,name);if(selected!==undefined)body[name]=selected;}
+ for(const[name,value]of Object.entries(proposed))if(value!==undefined&&properties[name]&&property(properties[name]).const===undefined){const selected=preferred(properties[name],value,name);if(selected!==undefined)body[name]=selected;}
  const audio=entry.kind==='video'?audioControl(properties):undefined;
  if(audio&&input.generateAudio!==undefined)body[audio.field]=input.generateAudio?audio.on:audio.off;
  const fields=description.capabilities.referenceFields;
@@ -83,18 +128,13 @@ export function buildHiggsfieldInput(entry:HiggsfieldEntry,input:{prompt:string;
   const limits=description.capabilities.videoReferences;
   if(!limits)throw new HttpError(400,'Este modelo não aceita vídeo de referência.','unsupported_references');
   if(videos.length>limits.max)throw new HttpError(400,`Este modelo aceita no máximo ${limits.max} ${limits.max===1?'vídeo':'vídeos'} de referência.`,'unsupported_references');
-  body.video_urls=videos;
- }
+ }else if(description.capabilities.videoReferences?.min)throw new HttpError(400,'Este modelo parte de um vídeo. Adicione um vídeo de referência.','missing_references');
  if(!input.references.length&&!videos.length&&description.capabilities.requiredInputs.some(name=>fields.includes(name)))throw new HttpError(400,'Conecte uma referência de imagem para usar este modelo.','missing_references');
- if(input.references.length){
-  const array=imageArrays.find(name=>fields.includes(name));
-  if(array)body[array]=input.references;
-  else{const first=imageSingles.find(name=>fields.includes(name)&&!/(?:end|last)/.test(name));const last=imageSingles.find(name=>fields.includes(name)&&/(?:end|last)/.test(name));
-   if(!first||input.references.length>(last?2:1))throw new HttpError(400,'Este fluxo não aceita esta quantidade de referências.','unsupported_references');
-   body[first]=input.references[0];if(last&&input.references[1])body[last]=input.references[1];
-  }
- }
- const validate=validator(entry.schema);if(!validate(body)){
+ if(input.references.length&&!fields.length)throw new HttpError(400,'Este modelo não aceita imagem de referência.','unsupported_references');
+ const options=placements(entry,input.references,videos);
+ if(!options.length)throw new HttpError(400,'Este fluxo não aceita esta quantidade de referências.','unsupported_references');
+ const validate=validator(entry.schema);const chosen=options.find(media=>validate({...body,...media}))??options[0];Object.assign(body,chosen);
+ if(!validate(body)){
   const missing=(validate.errors??[]).filter(error=>error.keyword==='required').map(error=>String(error.params.missingProperty));
   if(missing.some(name=>fields.includes(name)))throw new HttpError(400,'Conecte uma referência de imagem para usar este modelo.','missing_references');
   throw new HttpError(400,'As opções ou referências não atendem ao schema deste modelo.','invalid_model_input');
@@ -107,14 +147,7 @@ export function selectHiggsfield(entries:HiggsfieldEntry[],id:string,kind:'image
  const initial=describeHiggsfield(selected);if(!initial.supported)throw new HttpError(400,initial.unavailableReason!,'unsupported_model');
  const count=typeof references==='number'?references:references?1:0;
  const suitable=(entry:HiggsfieldEntry)=>{
-  const info=describeHiggsfield(entry);if(!info.supported)return false;
-  const fields=info.capabilities.referenceFields;
-  if(videos){if((info.capabilities.videoReferences?.max??0)<videos)return false;if(!count)return true;}
-  if(!count)return!info.capabilities.requiredInputs.some(name=>fields.includes(name));
-  const array=imageArrays.find(name=>fields.includes(name));
-  if(array){const p=property(entry.schema.properties[array]);return count>=(p.minItems??0)&&count<=(p.maxItems??Infinity);}
-  const first=imageSingles.some(name=>fields.includes(name)&&!/(?:end|last)/.test(name));const last=imageSingles.some(name=>fields.includes(name)&&/(?:end|last)/.test(name));
-  return first&&count<=(last?2:1);
+  return describeHiggsfield(entry).supported&&accepts(entry,count,videos);
  };
  if(suitable(selected))return selected;
  return entries.find(entry=>entry.kind===kind&&identity(entry)===identity(selected)&&suitable(entry))??selected;
