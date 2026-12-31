@@ -1,5 +1,6 @@
 import {Ajv2020, type ValidateFunction} from 'ajv/dist/2020.js';
 import {readFileSync} from 'node:fs';
+import {writeMentions} from '../shared/mentions.js';
 import {HttpError} from './errors.js';
 import type {VideoLimits} from '../shared/modelCatalog.js';
 
@@ -118,7 +119,7 @@ function preferred(schema:Json,value:unknown,field:string){const p=property(sche
 export function buildHiggsfieldInput(entry:HiggsfieldEntry,input:{prompt:string;aspectRatio:string;resolution:string;duration?:number;generateAudio?:boolean;count:number;references:string[];videos?:string[]}){
  const videos=input.videos??[];const description=describeHiggsfield(entry);if(!description.supported)throw new HttpError(400,description.unavailableReason!,'unsupported_model');
  const properties=entry.schema.properties as Record<string,Json>;const body=defaultsOf(properties);
- const proposed:Json={prompt:input.prompt,aspect_ratio:input.aspectRatio,resolution:input.resolution,duration:input.duration,num_images:input.count,num_outputs:input.count,n:input.count,batch_size:input.count};
+ const proposed:Json={prompt:writeMentions(input.prompt,'higgsfield',entry.id),aspect_ratio:input.aspectRatio,resolution:input.resolution,duration:input.duration,num_images:input.count,num_outputs:input.count,n:input.count,batch_size:input.count};
  for(const[name,value]of Object.entries(proposed))if(value!==undefined&&properties[name]&&property(properties[name]).const===undefined){const selected=preferred(properties[name],value,name);if(selected!==undefined)body[name]=selected;}
  const audio=entry.kind==='video'?audioControl(properties):undefined;
  if(audio&&input.generateAudio!==undefined)body[audio.field]=input.generateAudio?audio.on:audio.off;
@@ -142,13 +143,16 @@ export function buildHiggsfieldInput(entry:HiggsfieldEntry,input:{prompt:string;
  return body;
 }
 
-export function selectHiggsfield(entries:HiggsfieldEntry[],id:string,kind:'image'|'video',references:number|boolean,videos=0){
+export function selectHiggsfield(entries:HiggsfieldEntry[],id:string,kind:'image'|'video',references:number|boolean,videos=0,cited=false){
  const selected=entries.find(entry=>entry.id===id&&entry.kind===kind);if(!selected)throw new HttpError(400,'Selecione um modelo do catálogo Higgsfield.','unsupported_model');
  const initial=describeHiggsfield(selected);if(!initial.supported)throw new HttpError(400,initial.unavailableReason!,'unsupported_model');
  const count=typeof references==='number'?references:references?1:0;
  const suitable=(entry:HiggsfieldEntry)=>{
   return describeHiggsfield(entry).supported&&accepts(entry,count,videos);
  };
+ // Citou a referência no texto: prefere a rota que a lê como referência, não como primeiro quadro.
+ const asReference=cited&&count===1&&/image-to-video/.test(id)?entries.find(entry=>entry.kind===kind&&/reference-to-video/.test(entry.id)&&identity(entry)===identity(selected)&&suitable(entry)):undefined;
+ if(asReference)return asReference;
  if(suitable(selected))return selected;
  return entries.find(entry=>entry.kind===kind&&identity(entry)===identity(selected)&&suitable(entry))??selected;
 }

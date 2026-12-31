@@ -1,0 +1,4 @@
+.mention-list{display:grid;gap:2px;max-height:208px;overflow-y:auto;margin-top:6px;padding:5px;border:1px solid #ffffff24;border-radius:10px;background:#262627}
+.mention-list button{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 8px;border-radius:7px;color:#d6d6d7;font-size:12.5px;text-align:left}
+.mention-list button[aria-selected=true],.mention-list button:hover{background:#ffffff17;color:#fff}
+.mention-list :is(img,video){width:30px;height:30px;flex-shrink:0;object-fit:cover;border-radius:6px}

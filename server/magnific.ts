@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Cost } from '../shared/studio.js';
 import type { CatalogModel } from '../shared/modelCatalog.js';
 import type { GenerationRequest } from './providers.js';
+import { mentionsIn, writeMentions } from '../shared/mentions.js';
 import { HttpError } from './errors.js';
 
 type Json = Record<string, unknown>;
@@ -30,7 +31,7 @@ export const magnificPath = (model: MagnificModel) => `/v2/${model.kind}s/genera
 
 export function buildMagnificInput(model: MagnificModel, input: GenerationRequest): Json {
   if (input.count !== 1) invalid('Este modelo gera uma saída por solicitação.', 'unsupported_count');
-  const body: Json = { prompt: input.prompt }, choose = (choices: string[], value: string, message: string) => choices.find(choice => choice.toLowerCase() === value.toLowerCase()) ?? invalid(message);
+  const cited = mentionsIn(input.prompt).length > 0 && input.references.length <= model.references, body: Json = { prompt: writeMentions(input.prompt, 'magnific', model.id) }, choose = (choices: string[], value: string, message: string) => choices.find(choice => choice.toLowerCase() === value.toLowerCase()) ?? invalid(message);
   if (model.aspectRatios.length) body.aspect_ratio = choose(model.aspectRatios, input.aspectRatio, 'Esta proporção não é aceita pelo modelo selecionado. Escolha uma proporção disponível.');
   if (model.resolutions.length && !(input.resolution === '1K' && !model.resolutions.includes('1k'))) body.resolution = choose(model.resolutions, input.resolution, 'Esta resolução não é aceita pelo modelo selecionado. Escolha uma resolução disponível.');
   if (model.kind === 'video') {
@@ -42,7 +43,7 @@ export function buildMagnificInput(model: MagnificModel, input: GenerationReques
   const images = input.references.map(reference => reference.startsWith('data:') ? { type: 'image', base64: reference } : { type: 'image', url: reference }), count = images.length;
   if (!count) { if (model.needsImage) invalid('Conecte uma referência de imagem para usar este modelo.', 'missing_references'); return body; }
   // Uma imagem abre o vídeo; várias viram referências quando o modelo aceita, ou primeiro e último quadro.
-  if (model.kind === 'video' && model.frames && (count === 1 || count === 2 && !model.references)) body.keyframes = { start: images[0], ...(images[1] ? { end: images[1] } : {}) };
+  if (model.kind === 'video' && model.frames && !cited && (count === 1 || count === 2 && !model.references)) body.keyframes = { start: images[0], ...(images[1] ? { end: images[1] } : {}) };
   else if (count <= model.references) body.references = images;
   else invalid(model.references || model.frames ? `Este modelo aceita no máximo ${model.references || 2} referências.` : 'Este modelo não aceita referências de imagem.', 'unsupported_references');
   if (input.references.filter(reference => reference.startsWith('data:')).length > 6) invalid('O Magnific aceita até 6 imagens do computador por pedido.', 'unsupported_references');

@@ -1,5 +1,6 @@
 import { MAX_VIDEO_SECONDS } from '../shared/modelCatalog.js';
 import type {GenerationRequest} from './providers.js';
+import {writeMentions} from '../shared/mentions.js';
 import {HttpError} from './errors.js';
 
 type Descriptor = {type:'enum';values:(string|number)[]} | {type:'range';min:number;max:number} | {type:'boolean'};
@@ -57,7 +58,7 @@ function canonical(descriptor:Descriptor|undefined,value:string|number,message:s
 }
 
 export function buildOpenRouterInput(input:GenerationRequest,parameters?:OpenRouterParameters,capabilities?:Capabilities){
- const body:Record<string,unknown>={model:input.model,prompt:input.prompt};
+ const body:Record<string,unknown>={model:input.model,prompt:writeMentions(input.prompt,'openrouter',input.model)};
  if(input.kind==='video'&&input.generateAudio!==undefined&&(parameters?.generate_audio?.type==='boolean'||capabilities?.audio))body.generate_audio=input.generateAudio;
  const references=input.references.map(url=>({type:'image_url',image_url:{url}}));
  const resolution=normalizedResolution(input.resolution);

@@ -10,6 +10,7 @@ import {providerErrorMessage} from './providerErrors.js';
 import { ASSISTANT_IDS, MAX_VIDEO_SECONDS, type VideoLimits } from '../shared/modelCatalog.js';
 import type { Assistants } from './assistants.js';
 import { buildMagnificInput, magnificCost, magnificCreation, magnificModels, magnificPath, magnificTablePrice, selectMagnific } from './magnific.js';
+import { mentionsIn, missingMention } from '../shared/mentions.js';
 import { byUsage, higgsfieldCost } from './higgsfieldPricing.js';
 import { openRouterImageCost, openRouterVideoCost } from './openrouterPricing.js';
 import { buildVidLabInput, describeVidLab, readVidLab, vidLabCost, vidLabResult, type VidLabModel } from './vidlab.js';
@@ -195,6 +196,8 @@ export class Providers {
 
   async submit(input: GenerationRequest, signal: AbortSignal, id: string = input.requestId ?? randomUUID(), openVideo?: (url: string) => Promise<LocalVideo>): Promise<Json> {
     if (input.videos?.length && input.provider !== 'vidlab' && input.provider !== 'higgsfield') throw new HttpError(400, NO_VIDEO, 'unsupported_references');
+    const lost = input.kind === 'motion' ? '' : missingMention(input.prompt, input.references.length, input.videos?.length ?? 0);
+    if (lost) throw new HttpError(400, lost, 'missing_references');
     if (input.kind === 'motion') {
       if (input.assistant) {
         if (!this.assistants) throw new HttpError(400, 'Claude e GPT não estão disponíveis aqui.', 'unsupported_provider');
@@ -229,7 +232,7 @@ export class Providers {
       return magnificCreation(await this.json('magnific', magnificPath(model), 'POST', buildMagnificInput(model, input), signal));
     }
     const catalog=await this.higgsfield.entries();
-    const model=selectHiggsfield(catalog.entries,input.model,input.kind,input.references.length,input.videos?.length);
+    const model=selectHiggsfield(catalog.entries,input.model,input.kind,input.references.length,input.videos?.length,mentionsIn(input.prompt).length>0);
     buildHiggsfieldInput(model,stoodIn(input)); // Validate structure before uploading; local files become public URLs.
     const [publicReferences,videos]=await Promise.all([this.upload(input.references,reference=>this.higgsfieldReference(reference,signal)),this.videos(input,describeHiggsfield(model).capabilities.videoReferences,openVideo,(mime,bytes)=>this.higgsfieldUpload(mime,bytes,signal))]);
     const body=buildHiggsfieldInput(model,{...input,references:publicReferences,videos});
@@ -240,7 +243,7 @@ export class Providers {
   estimate(input: GenerationRequest): Promise<Cost | null> {
     // A mesma pergunta vem de várias telas ao mesmo tempo: guarda por alguns minutos para não bater no limite do provedor.
     const { provider, kind, model, aspectRatio, resolution, duration, generateAudio, count, videoSeconds } = input;
-    const key = JSON.stringify([this.configured(provider), provider, kind, model, aspectRatio, resolution, duration, generateAudio, count, videoSeconds, input.references.map(item => item.startsWith('https://')), input.videos?.length]);
+    const key = JSON.stringify([this.configured(provider), provider, kind, model, aspectRatio, resolution, duration, generateAudio, count, videoSeconds, input.references.map(item => item.startsWith('https://')), input.videos?.length, mentionsIn(input.prompt).length > 0]);
     const known = this.quotes.get(key);
     if (known && known.expires > Date.now()) return known.cost;
     const cost = this.quote(input);
@@ -282,7 +285,7 @@ export class Providers {
       return cost;
     }
     const catalog = await this.higgsfield.entries();
-    const model = selectHiggsfield(catalog.entries, input.model, input.kind, input.references.length, input.videos?.length);
+    const model = selectHiggsfield(catalog.entries, input.model, input.kind, input.references.length, input.videos?.length, mentionsIn(input.prompt).length > 0);
     const body = buildHiggsfieldInput(model, stoodIn(input));
     return higgsfieldCost(await this.price('higgsfield', `/estimate/${model.id}`, body), body, input.videoSeconds);
   }

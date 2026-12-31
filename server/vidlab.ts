@@ -1,6 +1,7 @@
 import type { Cost } from '../shared/studio.js';
 import type { CatalogModel, VideoLimits } from '../shared/modelCatalog.js';
 import type { GenerationRequest } from './providers.js';
+import { mentionsIn, writeMentions } from '../shared/mentions.js';
 import { HttpError } from './errors.js';
 
 type Json = Record<string, unknown>;
@@ -37,7 +38,7 @@ export function describeVidLab(model: VidLabModel): CatalogModel {
 }
 
 export function buildVidLabInput(model: VidLabModel, input: GenerationRequest) {
-  const info = describeVidLab(model), caps = info.capabilities!, params = model.params, body: Json = { prompt: input.prompt };
+  const info = describeVidLab(model), caps = info.capabilities!, params = model.params, body: Json = { prompt: writeMentions(input.prompt, 'vidlab', model.id) };
   if (!info.supported) invalid(info.unavailableReason!, 'unsupported_model');
   if (input.count !== 1) invalid('Este modelo gera uma saída por solicitação.', 'unsupported_count');
   const choose = (choices: string[], value: string, message: string) => choices.find(choice => choice.toLowerCase() === value.toLowerCase()) ?? invalid(message);
@@ -63,7 +64,7 @@ export function buildVidLabInput(model: VidLabModel, input: GenerationRequest) {
   if (!params.images) invalid('Este modelo não aceita referências de imagem.', 'unsupported_references');
   if (count <= max) {
     body.images = input.references;
-    const modes = strings(record(params.image_mode).values), mode = count === 1 && !videos.length ? 'first_frame' : 'reference';
+    const modes = strings(record(params.image_mode).values), mode = count === 1 && !videos.length && !mentionsIn(input.prompt).length ? 'first_frame' : 'reference';
     if (modes.includes(mode)) body.image_mode = mode;
   } else if (count === 2 && max === 1 && params.end_image && !videos.length) { body.images = [input.references[0]]; body.end_image = input.references[1]; }
   else invalid(`Este modelo aceita no máximo ${max} ${max === 1 ? 'referência' : 'referências'}.`, 'unsupported_references');

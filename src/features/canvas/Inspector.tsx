@@ -1,3 +1,5 @@
+import { MentionField } from '../../components/MentionField';
+import { mentionMedia } from '../../lib/useGeneration';
 import { DurationPicker } from '../../components/Options';
 import { modelDisplayName, modelSettings, videoDurationChoices } from '../../../shared/modelCatalog';
 import { useCatalogModel } from '../../lib/modelCatalog-context';
@@ -29,7 +31,7 @@ export function Inspector({ node, references, onClose, onChange, onModel, onGene
       {!result && node.kind !== 'text' && node.kind !== 'reference' && <><span className="section-label">{t('MODELO')}</span><button className="inspector-model" onClick={onModel}><ModelLogo model={node.model} provider={node.provider} /><span>{node.model ? (model?.canonicalId || model?.name || modelDisplayName(node.model)) : t('Escolher modelo')}</span><Icon name="chevron-down" size={15} /></button></>}
       {!result && <><div className="inspector-section-title"><span className="section-label">{t('REFERÊNCIAS')}</span><span>{references.length} {t('conectadas')}</span></div>
       <div className="inspector-references">{references.map(reference => <div key={reference.id} title={reference.title}><Artwork node={reference} /></div>)}{!references.length && <p>{t('Conecte a saída de uma referência à entrada deste nó.')}</p>}</div>
-      <label className="form-field">{node.kind === 'text' ? t('Texto') : 'Prompt'}<textarea className="text-input" rows={7} value={node.prompt} onChange={event => onChange({ prompt: event.target.value })} placeholder={t('Descreva a sua ideia, os detalhes e a direção visual…')} /></label></>}
+      <label className="form-field">{node.kind === 'text' ? t('Texto') : 'Prompt'}<MentionField media={node.kind === 'text' ? [] : mentionMedia(references, node.kind === 'video')} className="text-input" rows={7} value={node.prompt} onChange={prompt => onChange({ prompt })} placeholder={t('Descreva a sua ideia, os detalhes e a direção visual…')} /></label></>}
       {generation && (showAspectRatio || resolutions.length > 0) && <div className="form-row">
         {showAspectRatio && <label className="form-field">{t('Proporção')}<AspectRatioSelect label={t('Proporção da geração')} value={settings.aspectRatio} options={aspectRatios} onChange={aspectRatio => onChange({ aspectRatio })} /></label>}
         {resolutions.length > 0 && <label className="form-field">{t('Resolução')}<Select label={t('Resolução da geração')} value={settings.resolution} options={resolutions.map(value => ({ value, label: value }))} onChange={resolution => onChange({ resolution })} /></label>}

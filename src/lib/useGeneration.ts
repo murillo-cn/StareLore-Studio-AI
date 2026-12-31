@@ -17,8 +17,11 @@ type Attempt = {
   submission?: Promise<Job>;
 };
 const generationSnapshot = (node: CanvasNode) => JSON.stringify([node.generationStatus, node.error, node.media, node.outputs]);
+const isReference = (media?: string): media is string => !!media && !isVideoUrl(media) && (/^\/api\/projects\/[a-zA-Z0-9_-]+\/files\/.+\.(png|jpe?g|webp)$/i.test(media) || /^(https:|data:image\/(png|jpeg|webp);base64,|\/api\/(?:space\/)?(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/)/.test(media));
+/** As mesmas mídias que serão enviadas, na mesma ordem: é o número de @imagem1 e @video1. */
+export const mentionMedia = (nodes: CanvasNode[], films: boolean) => nodes.flatMap((node): { url: string; kind: 'image' | 'video' }[] => { const media = node.media; return isReference(media) ? [{ url: media, kind: 'image' }] : films && media && isVideoUrl(media) ? [{ url: media, kind: 'video' }] : []; });
 /** Mídias ligadas na entrada do bloco, de qualquer página, que um provedor aceita como referência. */
-export const referencesOf = (project: Project, id: string) => project.edges.filter(edge => edge.target === id).map(edge => project.nodes.find(item => item.id === edge.source)?.media).filter((media): media is string => !!media && !isVideoUrl(media) && (/^\/api\/projects\/[a-zA-Z0-9_-]+\/files\/.+\.(png|jpe?g|webp)$/i.test(media) || /^(https:|data:image\/(png|jpeg|webp);base64,|\/api\/(?:space\/)?(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/)/.test(media)));
+export const referencesOf = (project: Project, id: string) => project.edges.filter(edge => edge.target === id).map(edge => project.nodes.find(item => item.id === edge.source)?.media).filter(isReference);
 /** Vídeos ligados na entrada de um bloco de vídeo. */
 export const videosOf = (project: Project, id: string) => project.nodes.find(node => node.id === id)?.kind !== 'video' ? [] : project.edges.filter(edge => edge.target === id).map(edge => project.nodes.find(item => item.id === edge.source)?.media).filter((media): media is string => !!media && isVideoUrl(media)).slice(0, 10);
 const terminal = (job?: Job) => job && ['error', 'failed', 'cancelled'].includes(job.status);

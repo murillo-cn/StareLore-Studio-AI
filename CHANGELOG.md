@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.13.0 (2026-12-31)
+
+- Digite @ no prompt para citar uma imagem ou vídeo de referência (@imagem1, @video1), também no Space; clicar no nome embaixo da miniatura faz o mesmo. Movimento de câmera agora mostra um clipe de cada movimento no lugar da foto parada.
+
 ## 1.12.0 (2026-12-31)
 
 - Modelos favoritos no topo da lista. Mais 56 modelos e rotas do Higgsfield, incluindo editar vídeo e SOUL V2 com imagem. O app confere o que cada modelo aceita e, quando não aceita, avisa e oferece outro. Preço na maioria dos modelos que mostravam preço indisponível; quando não existe antes de gerar, mostra o motivo.

@@ -1,6 +1,6 @@
 # Continuidade do projeto
 
-Passagem de bastão, escrita em 30/12/2026 na versão **1.8.0** e atualizada no mesmo dia, na **1.8.1**, na **1.9.0**, na **1.10.0**, na **1.11.0** e na **1.12.0** (31/12). Até aqui o trabalho foi feito numa sessão do Claude na nuvem. **A partir de agora o projeto segue localmente, no PC do usuário (Windows).**
+Passagem de bastão, escrita em 30/12/2026 na versão **1.8.0** e atualizada no mesmo dia, na **1.8.1**, na **1.9.0**, na **1.10.0**, na **1.11.0**, na **1.12.0** e na **1.13.0** (31/12). Até aqui o trabalho foi feito numa sessão do Claude na nuvem. **A partir de agora o projeto segue localmente, no PC do usuário (Windows).**
 
 Leia nesta ordem: [CLAUDE.md](../CLAUDE.md) (regras e mapa do código), este arquivo (o que foi feito, o que falta), [GUIA.md](../GUIA.md) (uso) e [CHANGELOG.md](../CHANGELOG.md).
 
@@ -44,7 +44,7 @@ node desktop/node_modules/electron/install.js
 
 ## 2. Situação das Releases
 
-`v1.8.0`, `v1.8.1` e `v1.10.0` estão publicadas, montadas, instaladas, testadas e publicadas pelo robô. A 1.9.0 (páginas, grupos e seleção de vários no Space) e a 1.10.0 (vídeo de referência, painel de criar na lateral, botão direito) foram enviadas juntas em 31/12/2026: a Release é a `v1.10.0`, que já inclui a 1.9.0 (sem Release própria). A 1.11.0 mostra o andamento da atualização (download e instalação) e está pronta no PC, à espera do ok para o `git push`. A 1.12.0 (favoritar modelos, entradas de cada modelo conferidas no esquema oficial, preços) também: as duas podem ir juntas. A janela da instalação vem do instalador novo, então já aparece para quem sai da 1.10.0; a do download só a partir da 1.11.0. O instalador foi testado no Windows com um app de mentira, e o robô agora testa a atualização por cima antes de publicar. Vídeo de referência foi testado com provedor falso e com o preço real do VidLab; nenhuma geração paga foi feita. Magnific e OpenRouter não têm essa entrada confirmada, então o app avisa e oferece a troca. Para conferir: `gh release list` e `gh run list --limit 5`.
+`v1.8.0`, `v1.8.1` e `v1.10.0` estão publicadas, montadas, instaladas, testadas e publicadas pelo robô. A 1.9.0 (páginas, grupos e seleção de vários no Space) e a 1.10.0 (vídeo de referência, painel de criar na lateral, botão direito) foram enviadas juntas em 31/12/2026: a Release é a `v1.10.0`, que já inclui a 1.9.0 (sem Release própria). A 1.11.0 mostra o andamento da atualização (download e instalação) e está pronta no PC, à espera do ok para o `git push`. A 1.12.0 (favoritar modelos, entradas de cada modelo conferidas no esquema oficial, preços) e a 1.13.0 (`@` cita referências no prompt, clipes de movimento de câmera) também: podem ir juntas. A janela da instalação vem do instalador novo, então já aparece para quem sai da 1.10.0; a do download só a partir da 1.11.0. O instalador foi testado no Windows com um app de mentira, e o robô agora testa a atualização por cima antes de publicar. Vídeo de referência foi testado com provedor falso e com o preço real do VidLab; nenhuma geração paga foi feita. Magnific e OpenRouter não têm essa entrada confirmada, então o app avisa e oferece a troca. Para conferir: `gh release list` e `gh run list --limit 5`.
 
 ---
 
@@ -174,6 +174,7 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 - O Projeto pessoal é criado pelo servidor e não vai para a Lixeira.
 
 **Provedores**
+- `@imagem1` e `@video1` (`shared/mentions.ts`, campo em `src/components/MentionField.tsx`): o texto guardado fica como a pessoa escreveu e cada provedor recebe a forma que o modelo entende. Seedance e Muse: `@Image1`; Kling 4.0 no Higgsfield: `@image_1`; os outros: `reference image 1`. Uma imagem citada vai como referência, não como primeiro quadro, quando o modelo tem essa opção.
 - O que cada modelo do Higgsfield aceita sai do esquema oficial (`accepts` em `server/higgsfield.ts`), não de regra escrita à mão. Preço em texto: `server/higgsfieldPricing.ts`. Preço que não existe vira "sem preço antes", com o motivo: nunca inventar.
 - Conferência grátis de 31/12/2026: 389 de 421 modelos com preço. O resto é cobrado por uso, está fora do ar ou exige entrada que o app não oferece.
 - Higgsfield, Magnific, VidLab e OpenRouter. Magnific e VidLab dão preço exato e saldo real; Higgsfield e OpenRouter, preço estimado (≈).
@@ -217,6 +218,7 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 - [ ] O botão "Quando eu fechar" da atualização.
 - [ ] Qualquer geração com chave real, em qualquer provedor. **Custa dinheiro: estime e espere o ok do usuário.**
 - [ ] Modelos novos do Higgsfield e edição de vídeo: o preço foi conferido com a API real; gerar, não.
+- [ ] Citar referência com `@` numa geração real: o texto e o modo enviados foram conferidos com provedor falso.
 - [ ] Leitura de saldo com chave real.
 - [ ] Instalar e entrar no Claude e no GPT pelos botões, no Windows.
 - [ ] Mac, pelo `Iniciar.command`.
@@ -226,11 +228,10 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 ## 9. Pendências
 
 ### Agora
-1. [ ] Imagens de "Movimento de câmera": o usuário achou feias, e elas não mostram o movimento. Plano: um clipe curto por movimento, em `public/arte/movimentos/<id>.mp4`, com a imagem como reserva. É geração paga: cotado, à espera do ok.
-2. [ ] Modo Cinema Studio mais próximo do Higgsfield. O usuário pediu para deixar na lista e melhorar depois.
-3. [ ] Ouvir do usuário o que ainda está estranho no uso diário e lapidar. Foi a prioridade que ele deu antes do chat embutido.
-4. [ ] Ver no PC do usuário as janelas de andamento da atualização (1.11.0). Só dá para conferir depois de publicar.
-5. [ ] Montagem do instalador no PC (seção 11). Só importa se o robô parar.
+1. [ ] Modo Cinema Studio mais próximo do Higgsfield. O usuário pediu para deixar na lista e melhorar depois.
+2. [ ] Ouvir do usuário o que ainda está estranho no uso diário e lapidar. Foi a prioridade que ele deu antes do chat embutido.
+3. [ ] Ver no PC do usuário as janelas de andamento da atualização (1.11.0). Só dá para conferir depois de publicar.
+4. [ ] Montagem do instalador no PC (seção 11). Só importa se o robô parar.
 
 ### Melhorias conhecidas, ainda não pedidas
 - Outra API qualquer, fora dos quatro provedores: hoje não dá. Cada provedor tem preço, envio e consulta próprios.

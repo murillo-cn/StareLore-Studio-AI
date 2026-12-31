@@ -55,6 +55,7 @@ export const english: Record<string, string> = {
   "Cada bloco é cobrado pelo provedor dele.": "Each block is charged by its own provider.",
   "calculando…": "calculating…",
   "sem preço antes": "no price upfront",
+  "Citar referência": "Mention a reference",
   "Favoritos": "Favorites",
   "Favoritar": "Add to favorites",
   "Tirar dos favoritos": "Remove from favorites",
