@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { MenuItem } from '../../components/ui';
 import type { CatalogModel, ModelProvider } from '../../../shared/modelCatalog';
-import type { Accounts, FileStatus, GenerationRecord, LibraryKind, StudioFile, StudioOverview, StudioProject } from '../../../shared/studio';
+import type { Accounts, FileStatus, GenerationRecord, LibraryKind, StudioFile, StudioOverview, StudioProject, StudioSpace } from '../../../shared/studio';
 import type { ComposerMode, Draft } from './Composer';
 import type { Place } from './tabs';
 import { studio } from './studioApi';
@@ -12,7 +13,7 @@ const KEY = 'starelore-preferencias';
 export function loadPreferences(): Preferences { try { const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Preferences>; return { ...DEFAULTS, ...saved, fields: { ...DEFAULTS.fields, ...saved.fields } }; } catch { return DEFAULTS; } }
 export function storePreferences(value: Preferences) { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch { /* Vale só nesta janela. */ } }
 
-export type DialogState = { type: 'project'; client?: string } | { type: 'client' } | { type: 'edit' | 'delete'; project: StudioProject } | { type: 'space'; projectId?: string } | { type: 'transfer'; files: StudioFile[]; copy: boolean } | { type: 'rename'; file: StudioFile } | { type: 'folder'; projectId: string; parent?: string; files?: StudioFile[] } | { type: 'folder-rename' | 'folder-delete'; projectId: string; folder: string } | { type: 'library' };
+export type DialogState = { type: 'project'; client?: string } | { type: 'client' } | { type: 'edit' | 'delete'; project: StudioProject } | { type: 'space'; projectId?: string } | { type: 'transfer'; files: StudioFile[]; copy: boolean } | { type: 'rename'; file: StudioFile } | { type: 'folder'; projectId: string; parent?: string; files?: StudioFile[] } | { type: 'folder-rename' | 'folder-delete'; projectId: string; folder: string } | { type: 'library' } | { type: 'space-rename' | 'space-move'; space: StudioSpace; project: StudioProject } | { type: 'info'; title: string; rows: [string, string][] };
 export interface FileActions {
   favorite: (files: StudioFile[], on: boolean) => void; status: (files: StudioFile[], status: FileStatus) => void; tag: (files: StudioFile[], tag: string, on: boolean) => void; library: (files: StudioFile[], kind: LibraryKind | null) => void;
   move: (files: StudioFile[], to: { projectId?: string; folder?: string }) => void; transfer: (files: StudioFile[], copy: boolean) => void; rename: (file: StudioFile) => void; trash: (files: StudioFile[]) => void; download: (files: StudioFile[]) => void;
@@ -27,6 +28,10 @@ export interface StudioContext {
   revision: number; reload: () => Promise<void>; draftRevision: number;
   open: (place: Place, fresh?: boolean) => void; go: (place: Place) => void;
   dialog: (dialog: DialogState) => void; settings: (provider?: ModelProvider) => void; notify: (text: string, undo?: () => void) => void; attempt: (work: () => Promise<unknown>, done?: string) => Promise<boolean>;
+  /** Botão direito: abre um menu no ponteiro. */
+  menu: (event: React.MouseEvent, label: string, items: MenuItem[], run: (value: string) => void) => void;
+  /** Há uma aba editando este Space (ou o Motion dele)? Mexer nele por fora brigaria com o que ela vai salvar. */
+  editing: (spaceId: string) => boolean;
   focus: string; focusOn: (file: string) => void;
   watch: (projectId: string) => void; compose: (projectId: string, mode: ComposerMode, draft: Draft) => void; upload: (projectId: string, files: File[], options?: { folder?: string; library?: LibraryKind }) => Promise<void>; actions: FileActions;
 }

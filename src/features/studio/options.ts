@@ -92,10 +92,10 @@ export const DEFAULT_MODELS = {
   cinema: { image: 'higgsfield-ai/soul/cinema', video: 'higgsfield/cinema-studio/4.0' },
 };
 /** Seedance, Kling, Wan… têm uma rota por tipo de entrada; a certa depende de quantas referências há. */
-export function routeFor<T extends { id: string; supported?: boolean; capabilities?: { referenceFields?: string[] } }>(models: T[], id: string, references: number): T | undefined {
+export function routeFor<T extends { id: string; supported?: boolean; capabilities?: { referenceFields?: string[]; videoReferences?: { max: number } } }>(models: T[], id: string, references: number, videos = 0): T | undefined {
   const current = models.find(model => model.id === id), match = /^(.*\/)(text-to|image-to|reference-to)-(video|image)(.*)$/.exec(id);
   if (!match) return current;
-  const wanted = references === 0 ? ['text-to'] : references === 1 ? ['image-to', 'reference-to'] : ['reference-to', 'image-to'];
+  const wanted = videos ? ['reference-to'] : references === 0 ? ['text-to'] : references === 1 ? ['image-to', 'reference-to'] : ['reference-to', 'image-to'];
   for (const input of wanted) { const model = models.find(item => item.id === `${match[1]}${input}-${match[3]}${match[4]}` && item.supported !== false); if (model) return model; }
   return current;
 }

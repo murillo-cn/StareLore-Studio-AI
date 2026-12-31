@@ -6,11 +6,13 @@ export const PROVIDER_NAMES: Record<ModelProvider, string> = { higgsfield: 'Higg
 export const ASSISTANT_IDS = ['claude', 'gpt'] as const;
 export type AssistantId = typeof ASSISTANT_IDS[number];
 export const ASSISTANT_NAMES: Record<AssistantId, string> = { claude: 'Claude', gpt: 'GPT' };
+/** Vídeos que servem de referência. Sem isto, o modelo só lê texto e imagem. */
+export interface VideoLimits { max: number; types?: string[]; mb?: number; minSeconds?: number; maxSeconds?: number; totalSeconds?: number }
 export type CatalogModel = {
   id: string; name: string; provider: ModelProvider; kind: string;
   canonicalId?: string; supported?: boolean; unavailableReason?: string;
   capabilities?: {
-    requiredInputs?: string[]; referenceFields?: string[];
+    requiredInputs?: string[]; referenceFields?: string[]; videoReferences?: VideoLimits;
     aspectRatios?: string[]; resolutions?: string[]; counts?: number[]; durations?: (number | string)[]; durationRange?: { min?: number; max?: number; step?: number };
     audio?: boolean;
     defaults?: { generateAudio?: boolean; aspectRatio?: string; resolution?: string; count?: number; duration?: number };
@@ -105,8 +107,8 @@ export function modelDisplayName(id: string): string {
 
 const FALLBACKS: Record<string, string[]> = { image: ['Nano Banana 3', 'Seedream 5.5', 'Seedream 4.5'], video: ['Seedance 2.5', 'Seedance 2.0', 'Kling 3.0'] };
 /** O mesmo modelo em outro provedor. Se ele não o tiver, um equivalente conhecido. */
-export function modelOn(models: CatalogModel[], provider: ModelProvider, kind: string, current: CatalogModel | undefined, references: number): { model: CatalogModel; same: boolean } | undefined {
-  const usable = groupModels(models.filter(model => model.provider === provider && model.kind === kind), undefined, references > 0)
+export function modelOn(models: CatalogModel[], provider: ModelProvider, kind: string, current: CatalogModel | undefined, references: number, videos = 0): { model: CatalogModel; same: boolean } | undefined {
+  const usable = groupModels(models.filter(model => model.provider === provider && model.kind === kind && (!videos || (model.capabilities?.videoReferences?.max ?? 0) >= videos)), undefined, references + videos > 0)
     .filter(({ model }) => model.supported !== false && (references ? model.capabilities?.referenceFields?.length !== 0 : !(model.capabilities?.requiredInputs ?? []).some(input => model.capabilities?.referenceFields?.includes(input))));
   const keys = [...(current ? [canonicalModelKey(current)] : []), ...FALLBACKS[kind].map(name => canonicalModelKey({ id: '', name, kind }))];
   for (const [index, key] of keys.entries()) { const found = usable.find(group => group.key === key); if (found) return { model: found.model, same: !!current && index === 0 }; }

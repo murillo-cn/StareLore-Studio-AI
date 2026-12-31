@@ -76,8 +76,19 @@ export function createStudioRoutes({ store, library, generation, providers, acco
       return ok(await library.import(id, request, z.string().min(1).max(300).parse(url.searchParams.get('name')), { category: chosen ? category.parse(chosen) : undefined, folder: url.searchParams.get('folder') ?? undefined }), 201);
     }
     if (match[2] === '/generations' && method === 'GET') return ok({ generations: (await library.records(id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
-    if (match[2] === '/spaces' && method === 'POST') return ok(await store.createSpace(id, z.object({ name }).parse(await readJson(request)).name), 201);
-    if (match[2] === '/spaces' && method === 'PATCH') { const input = z.object({ spaceId: z.string(), status }).parse(await readJson(request)); if (!store.project(id).spaces.includes(input.spaceId)) throw new HttpError(404, 'Space não encontrado.', 'project_not_found'); store.updateInfo(id, { spaceStatus: { [input.spaceId]: input.status } }); return ok(await summary(id)); }
+    if (match[2] === '/spaces') {
+      const own = (space: string) => { if (!store.project(id).spaces.includes(space)) throw new HttpError(404, 'Space não encontrado.', 'project_not_found'); return space; };
+      const still = async (space: string) => { if ((await generation.list()).some(job => ['queued', 'running'].includes(job.status) && job.projectId === space)) throw new HttpError(409, 'Há gerações em andamento neste Space. Espere terminar.', 'project_busy'); };
+      if (method === 'POST') { const input = z.object({ name: name.optional(), from: z.string().optional() }).parse(await readJson(request)); return ok(input.from ? { id: await library.copySpace(own(input.from), id) } : await store.createSpace(id, input.name ?? 'Novo Space'), 201); }
+      if (method === 'PATCH') {
+        const input = z.object({ spaceId: z.string(), status: status.optional(), name: name.optional(), projectId: z.string().optional() }).parse(await readJson(request)); own(input.spaceId);
+        if (input.status) store.updateInfo(id, { spaceStatus: { [input.spaceId]: input.status } });
+        if (input.name) await store.mutate(input.spaceId, document => ({ ...document, name: input.name! }));
+        if (input.projectId) { await still(input.spaceId); await library.moveSpace(input.spaceId, input.projectId); }
+        return ok(await summary(id));
+      }
+      if (method === 'DELETE') { const space = own(z.string().parse(url.searchParams.get('id'))); await still(space); return ok(await library.trashSpace(space)); }
+    }
     if (match[2] === '/folders' && method === 'POST') return ok(await library.createFolder(id, z.object({ name: folder }).parse(await readJson(request)).name), 201);
     if (match[2] === '/folders' && method === 'PATCH') { const input = z.object({ name: folder, to: folder }).parse(await readJson(request)); return ok(await library.renameFolder(id, input.name, input.to)); }
     if (match[2] === '/folders' && method === 'DELETE') return ok(await library.trashFolder(id, folder.parse(url.searchParams.get('name'))));

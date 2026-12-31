@@ -19,7 +19,7 @@ export interface GenerationRecord {
   /** Texto enviado ao modelo. `basePrompt` é o que a pessoa digitou, sem a direção do Cinema. */
   prompt: string; basePrompt: string; mode: StudioMode; choices: Record<string, string>;
   aspectRatio: string; resolution: string; duration?: number; generateAudio?: boolean; count: number;
-  references: string[]; folder?: string; spaceId?: string; nodeId?: string;
+  references: string[]; videos?: string[]; folder?: string; spaceId?: string; nodeId?: string;
   cost?: Cost; files: string[]; pending?: { url: string; index: number }[]; error?: string;
 }
 export interface StudioFile {
@@ -31,6 +31,8 @@ export interface StudioFile {
 }
 /** Sempre existe: é onde caem as criações feitas fora de um projeto. */
 export const PERSONAL_PROJECT = 'projeto-pessoal';
+/** Nome de nascença do Space que todo projeto tem. */
+export const MAIN_SPACE = 'Space principal';
 export interface StudioProject {
   id: string; name: string; client: string; folder: string; updatedAt: string; naming: string;
   images: number; videos: number; audios: number; cover?: { url: string; kind: 'image' | 'video' };
@@ -38,7 +40,7 @@ export interface StudioProject {
   color: string; pinned: boolean; folders: string[];
 }
 export interface StudioSpace { id: string; name: string; updatedAt: string; status: FileStatus; cover?: { url: string; kind: 'image' | 'video' }; nodes: number }
-export interface TrashItem { id: string; kind: 'file' | 'project'; name: string; client: string; project: string; deletedAt: string; bytes?: number; media?: StudioFile['kind']; url?: string }
+export interface TrashItem { id: string; kind: 'file' | 'project' | 'space'; name: string; client: string; project: string; deletedAt: string; bytes?: number; media?: StudioFile['kind']; url?: string }
 export interface StudioOverview { version: string; workspace: string; clients: string[]; projects: StudioProject[] }
 
 export const PROJECT_COLORS = ['#FF1F5A', '#7C5CFF', '#17C3B2', '#3D5A99', '#F5C518', '#A8503C', '#FF7A1A', '#4ADE80', '#60A5FA', '#E5E5E5'] as const;

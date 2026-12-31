@@ -1,19 +1,20 @@
 import { createWriteStream } from 'node:fs';
-import { copyFile, link, lstat, mkdir, open, readFile, readdir, realpath, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, cp, link, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, extname, join, sep } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { replaceFile, whenFree } from './replaceFile.js';
-import { CATEGORIES, LIBRARY_KINDS, NO_CLIENT, fileUrl, parseFileUrl, slug, titleFromPrompt, type Category, type Cost, type GenerationRecord, type StudioFile, type StudioProject, type StudioSpace, type TrashItem } from '../shared/studio.js';
+import { CATEGORIES, LIBRARY_KINDS, MAIN_SPACE, NO_CLIENT, fileUrl, parseFileUrl, slug, titleFromPrompt, type Category, type Cost, type GenerationRecord, type StudioFile, type StudioProject, type StudioSpace, type TrashItem } from '../shared/studio.js';
 import { HttpError } from './errors.js';
+import type { ProjectDocument } from './store.js';
 import { folderName, type ProjectFolder, type WorkspaceStore } from './workspace.js';
 
 const KINDS: Record<string, StudioFile['kind']> = { '.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.webp': 'image', '.gif': 'image', '.mp4': 'video', '.webm': 'video', '.mov': 'video', '.mp3': 'audio', '.wav': 'audio', '.m4a': 'audio', '.ogg': 'audio', '.aac': 'audio', '.flac': 'audio' };
 const MAX_FILE = 2 * 1024 ** 3;
 const noteSchema = z.object({ favorite: z.boolean().optional(), status: z.enum(['none', 'review', 'progress', 'approved', 'rejected']).optional(), generation: z.string().optional(), tags: z.array(z.string().max(40)).max(20).optional(), library: z.enum(LIBRARY_KINDS).optional() });
-const trashSchema = z.object({ path: z.string(), kind: z.enum(['file', 'project']), projectId: z.string(), client: z.string(), project: z.string(), name: z.string(), original: z.string().optional(), deletedAt: z.string(), note: noteSchema.optional() });
+const trashSchema = z.object({ path: z.string(), kind: z.enum(['file', 'project', 'space']), projectId: z.string(), client: z.string(), project: z.string(), name: z.string(), original: z.string().optional(), deletedAt: z.string(), note: noteSchema.optional() });
 type TrashEntry = z.infer<typeof trashSchema>;
 type Notes = Record<string, z.infer<typeof noteSchema>>;
 
@@ -232,6 +233,66 @@ export class Library {
     for (const category of CATEGORIES) await clear(join(project.path, category, ...parts));
   }
 
+  // ----------------------------------------------------------------- spaces
+  private spacePath(project: ProjectFolder, id: string) { return join(project.config, 'spaces', id); }
+  private async renamed(from: string, to: string) {
+    await mkdir(dirname(to), { recursive: true });
+    try { await whenFree(() => rename(from, to)); } catch { throw new HttpError(409, 'Os arquivos deste Space estão em uso. Tente de novo em instantes.', 'folder_busy'); }
+  }
+  /** Grava o canvas numa pasta nova. As mídias que moram dentro do Space vão junto; as da pasta do projeto continuam lá. */
+  private async writeSpace(document: ProjectDocument, assets: string, directory: string, id: string, name: string) {
+    await mkdir(directory, { recursive: true });
+    if (await stat(assets).catch(() => null)) await cp(assets, join(directory, 'assets'), { recursive: true });
+    const own = JSON.parse(JSON.stringify(document).replaceAll(`/api/projects/${document.id}/assets/`, `/api/projects/${id}/assets/`)) as ProjectDocument;
+    await this.writeJson(join(directory, 'project.json'), { ...own, id, name: name.slice(0, 200), nodes: own.nodes.map(node => node.generationStatus === 'running' ? { ...node, generationStatus: 'idle' } : node), revision: 1, updatedAt: new Date().toISOString() });
+  }
+  private async uniqueSpace(project: ProjectFolder, name: string) {
+    const names = new Set(await Promise.all(this.store.project(project.id).spaces.map(id => this.store.get(id).then(item => item.name, () => ''))));
+    let final = name; for (let index = 2; names.has(final); index++) final = `${name} ${index}`;
+    return final;
+  }
+  async copySpace(id: string, targetId: string) {
+    const source = this.store.project(id), target = this.store.project(targetId), document = await this.store.get(id), next = randomUUID();
+    await this.writeSpace(document, join(this.spacePath(source, id), 'assets'), this.spacePath(target, next), next, await this.uniqueSpace(target, source.id === target.id ? `${document.name} (cópia)` : document.name === MAIN_SPACE ? source.name : document.name));
+    this.store.scan(); return next;
+  }
+  /** O Space principal tem o id do projeto e guarda o Motion: ele esvazia, não some. */
+  private async emptySpace(id: string) {
+    await this.store.mutate(id, document => ({ ...document, name: MAIN_SPACE, nodes: [], edges: [], pages: undefined, groups: undefined }));
+    this.store.updateInfo(id, { spaceStatus: { [id]: 'none' } });
+  }
+  async moveSpace(id: string, targetId: string) {
+    const source = this.store.project(id), target = this.store.project(targetId);
+    if (source.id === target.id) return id;
+    const status = source.info.spaceStatus?.[id]; let next = id;
+    if (id === source.id) { next = await this.copySpace(id, target.id); await this.emptySpace(id); }
+    else { await this.renamed(this.spacePath(source, id), this.spacePath(target, id)); this.store.scan(); }
+    if (status) this.store.updateInfo(target.id, { spaceStatus: { [next]: status } });
+    return next;
+  }
+  async trashSpace(id: string) {
+    const project = this.store.project(id), document = await this.store.get(id), root = join(this.store.directory, 'Lixeira', 'Spaces');
+    const folder = folderName(`${project.name.slice(0, 26)} - ${document.name.slice(0, 26)}`) + ` ${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')} ${randomUUID().slice(0, 4)}`, target = join(root, folder);
+    if (id === project.id) { await this.writeSpace(document, join(this.spacePath(project, id), 'assets'), target, id, document.name); }
+    else await this.renamed(this.spacePath(project, id), target);
+    await this.remember({ path: ['Lixeira', 'Spaces', folder].join('/'), kind: 'space', projectId: project.id, client: project.client, project: project.name, name: document.name, original: id, deletedAt: new Date().toISOString() });
+    if (id === project.id) await this.emptySpace(id);
+    this.store.scan();
+    return { id: Buffer.from(['Lixeira', 'Spaces', folder].join('/')).toString('base64url') };
+  }
+  private async restoreSpace(project: ProjectFolder, id: string, absolute: string) {
+    const document = JSON.parse(await readFile(join(absolute, 'project.json'), 'utf8')) as ProjectDocument;
+    if (id && id !== project.id && !this.store.has(id)) await this.renamed(absolute, this.spacePath(project, id));
+    else {
+      const main = id === project.id ? await this.store.get(id) : null;
+      // As mídias do principal nunca saíram do lugar, então basta devolver os blocos.
+      if (main && !main.nodes.length) await this.store.mutate(id, current => ({ ...current, name: document.name, nodes: document.nodes, edges: document.edges, pages: document.pages, groups: document.groups }));
+      else { const next = randomUUID(); await this.writeSpace(document, join(absolute, 'assets'), this.spacePath(project, next), next, await this.uniqueSpace(project, document.name)); }
+      await rm(absolute, { recursive: true, force: true });
+    }
+    this.store.scan();
+  }
+
   // ---------------------------------------------------------------- lixeira
   private get trashIndex() { return join(this.store.directory, 'Lixeira', '.indice.json'); }
   private async trashEntries(): Promise<TrashEntry[]> {
@@ -250,7 +311,9 @@ export class Library {
     const list = async (path: string) => (await readdir(path, { withFileTypes: true }).catch(() => [])).filter(entry => !entry.name.startsWith('.'));
     for (const client of await list(root)) if (client.isDirectory()) for (const project of await list(join(root, client.name))) {
       if (!project.isDirectory()) continue;
-      const path = ['Lixeira', client.name, project.name].join('/'), absolute = join(root, client.name, project.name), date = async (target: string) => (await stat(target).catch(() => null))?.mtime.toISOString() ?? new Date(0).toISOString();
+      const path = ['Lixeira', client.name, project.name].join('/');
+      if (client.name === 'Spaces' && known.get(path)?.kind === 'space') { found.push(known.get(path)!); continue; }
+      const absolute = join(root, client.name, project.name), date = async (target: string) => (await stat(target).catch(() => null))?.mtime.toISOString() ?? new Date(0).toISOString();
       if (client.name === 'Projetos' && (known.get(path)?.kind === 'project' || await stat(join(absolute, '.estudio')).catch(() => null))) {
         const name = project.name.replace(/ \d{4}-\d\d-\d\d-\d\d-\d\d-\d\d$/, ''), split = name.indexOf(' - ');
         found.push(known.get(path) ?? { path, kind: 'project', projectId: '', client: split > 0 ? name.slice(0, split) : NO_CLIENT, project: split > 0 ? name.slice(split + 3) : name, name: split > 0 ? name.slice(split + 3) : name, deletedAt: await date(absolute) });
@@ -263,7 +326,7 @@ export class Library {
   async trashList(): Promise<TrashItem[]> {
     return Promise.all((await this.trashContents()).map(async entry => {
       const id = Buffer.from(entry.path).toString('base64url'), base = { id, kind: entry.kind, name: entry.name, client: entry.client, project: entry.project, deletedAt: entry.deletedAt };
-      if (entry.kind === 'project') return base;
+      if (entry.kind !== 'file') return base;
       const info = await stat(join(this.store.directory, ...entry.path.split('/'))).catch(() => null);
       return { ...base, ...(info ? { bytes: info.size } : {}), media: KINDS[extname(entry.path).toLowerCase()], url: `/api/studio/trash/${id}` };
     }));
@@ -288,6 +351,11 @@ export class Library {
     }
     const project = this.store.projects().find(item => item.id === entry.projectId) ?? this.store.projects().find(item => item.client === entry.client && item.name === entry.project);
     if (!project) throw new HttpError(409, `O projeto ${entry.project} não existe mais. Restaure o projeto primeiro.`, 'project_not_found');
+    if (entry.kind === 'space') {
+      await this.restoreSpace(project, entry.original ?? '', absolute);
+      await this.changeTrash(items => items.filter(item => item.path !== entry.path));
+      return { projectId: project.id };
+    }
     const kind = KINDS[extname(entry.path).toLowerCase()], parts = entry.original?.split('/') ?? [kind === 'video' ? 'Videos' : kind === 'audio' ? 'Audios' : 'Imagens', entry.name];
     const placed = await this.place(absolute, join(project.path, ...parts.slice(0, -1)), parts.at(-1)!), path = [...parts.slice(0, -1), placed].join('/');
     if (entry.note) await this.changeNotes(project, notes => { notes[path] = entry.note!; });
@@ -359,6 +427,18 @@ export class Library {
     return rows.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  /** Vídeo de referência: diz onde está e o que é, sem carregar na memória. */
+  async video(url: string) {
+    const target = parseFileUrl(url);
+    if (!target) throw new HttpError(400, 'Vídeo de referência inválido.', 'invalid_reference');
+    const { absolute, info } = await this.open(target.projectId, target.path), handle = await open(absolute, 'r');
+    try {
+      const head = Buffer.alloc(32); await handle.read(head, 0, 32, 0);
+      const extension = mediaExtension(head), mime = extension === '.mp4' ? 'video/mp4' : extension === '.mov' ? 'video/quicktime' : extension === '.webm' ? 'video/webm' : undefined;
+      if (!mime) throw new HttpError(400, 'Use um vídeo MP4, MOV ou WebM como referência.', 'invalid_reference');
+      return { path: absolute, size: info.size, mime };
+    } finally { await handle.close(); }
+  }
   /** Referência local vira bytes para o provedor. */
   async reference(url: string) {
     const target = parseFileUrl(url);

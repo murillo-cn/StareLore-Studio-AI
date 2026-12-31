@@ -34,10 +34,14 @@ export function useDropFiles(onDrop: (files: StudioFile[]) => void) {
 export function fileMenu(file: StudioFile, folders: string[], spaces: { id: string; name: string }[]): MenuItem[] {
   const image = file.kind === 'image';
   return [
+    { label: 'Ver informações', value: 'info', icon: 'eye' },
     ...(file.generation ? [{ label: 'Recriar', value: 'recreate', icon: 'undo' as const }] : []),
-    ...(image ? [{ label: 'Usar como referência', value: 'reference', icon: 'link' as const }, { label: 'Animar', value: 'animate', icon: 'video' as const }] : []),
+    ...(file.kind === 'audio' ? [] : [{ label: 'Usar como referência', value: 'reference', icon: 'link' as const }]),
+    ...(image ? [{ label: 'Animar', value: 'animate', icon: 'video' as const }] : []),
     ...(file.kind === 'audio' ? [] : spaces.length > 1 ? [{ label: 'Enviar ao Space', value: 'space', icon: 'space' as const, children: spaces.map(space => ({ label: space.name, value: `space:${space.id}` })) }] : [{ label: 'Enviar ao Space', value: `space:${spaces[0]?.id ?? file.projectId}`, icon: 'space' as const }]),
-    { label: 'Biblioteca', value: 'library', icon: 'book', separator: true, children: [...LIBRARY_KINDS.map(kind => ({ label: LIBRARY_ONE[kind], value: `library:${kind}`, selected: file.library === kind })), { label: 'Fora da Biblioteca', value: 'library:', selected: !file.library }] },
+    { label: 'Status', value: 'status', icon: STATUS_ICON[file.status], separator: true, children: statusItems(file.status).map(item => ({ ...item, value: `status:${item.value}` })) },
+    { label: file.favorite ? 'Tirar dos favoritos' : 'Favoritar', value: 'favorite', icon: 'heart' },
+    { label: 'Biblioteca', value: 'library', icon: 'book', children: [...LIBRARY_KINDS.map(kind => ({ label: LIBRARY_ONE[kind], value: `library:${kind}`, selected: file.library === kind })), { label: 'Fora da Biblioteca', value: 'library:', selected: !file.library }] },
     { label: 'Mover para pasta', value: 'folder', icon: 'folder', children: folderItems(folders, file.folder) },
     { label: 'Renomear', value: 'rename', icon: 'text' }, { label: 'Copiar para outro projeto', value: 'copy', icon: 'copy' }, { label: 'Mover para outro projeto', value: 'move', icon: 'folders' },
     { label: 'Baixar', value: 'download', icon: 'export' }, { label: 'Mandar para a Lixeira', value: 'trash', icon: 'trash', danger: true, separator: true },
@@ -48,6 +52,9 @@ export function runAction(file: StudioFile, value: string, studio: StudioContext
   const { actions } = studio, [name, ...rest] = value.split(':'), detail = rest.join(':');
   if (name === 'recreate') return file.generation && actions.recreate(file.generation, file.projectId);
   if (name === 'reference') return actions.reference(file, mode);
+  if (name === 'status') return actions.status([file], detail as FileStatus);
+  if (name === 'favorite') return actions.favorite([file], !file.favorite);
+  if (name === 'info') return studio.focusOn(keyOf(file));
   if (name === 'animate') return actions.animate(file);
   if (name === 'space') return actions.space(file, detail);
   if (name === 'library') return actions.library([file], (detail || null) as LibraryKind | null);
@@ -130,14 +137,15 @@ export function Media({ file, onRatio, onDuration }: { file: StudioFile; onRatio
 }
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
-function Card({ file, selected, selecting, showProject, mode, tags, height, onOpen, onSelect, onDrag }: { file: StudioFile; selected: boolean; selecting: boolean; showProject: boolean; mode?: ComposerMode; tags: string[]; height: number; onOpen: () => void; onSelect: (range: boolean) => void; onDrag: () => StudioFile[] }) {
+function Card({ file, selected, selecting, showProject, mode, tags, height, onOpen, onSelect, onDrag, onMenu }: { file: StudioFile; selected: boolean; selecting: boolean; showProject: boolean; mode?: ComposerMode; tags: string[]; height: number; onOpen: () => void; onSelect: (range: boolean) => void; onDrag: () => StudioFile[]; onMenu: (event: React.MouseEvent) => boolean }) {
   const studio = useStudio(), { actions, preferences: { shape, fields }, data } = studio, [ratio, setRatio] = useState(() => ratioOf(file)), [seconds, setSeconds] = useState(file.generation?.duration ?? 0);
   const record = file.generation, title = titleOf(file), project = data.projects.find(item => item.id === file.projectId), facts = showProject ? file.projectName : record ? [modelDisplayName(record.model), money(record.cost)].filter(Boolean).join(' · ') : file.category === 'Referencias' ? 'Referência' : 'Importado';
-  return <article className={`st-card ${selected ? 'selected' : ''}`} style={shape === 'linha' ? { flex: `${ratio} 1 ${ratio * height}px`, maxWidth: ratio * height * 1.7 } : undefined} draggable onDragStart={event => { dragged = onDrag(); event.dataTransfer.setData(DRAG, 'arquivos'); event.dataTransfer.effectAllowed = 'move'; }}>
+  const items = fileMenu(file, project?.folders ?? [], project?.spaces ?? []), run = (value: string) => value === 'info' ? onOpen() : runAction(file, value, studio, mode);
+  return <article className={`st-card ${selected ? 'selected' : ''}`} onContextMenu={event => { if (!onMenu(event)) studio.menu(event, title, items, run); }} style={shape === 'linha' ? { flex: `${ratio} 1 ${ratio * height}px`, maxWidth: ratio * height * 1.7 } : undefined} draggable onDragStart={event => { dragged = onDrag(); event.dataTransfer.setData(DRAG, 'arquivos'); event.dataTransfer.effectAllowed = 'move'; }}>
     <button className="st-card-media" style={shape === 'linha' ? { height } : { aspectRatio: shape === 'quadrado' ? 1 : ratio }} onClick={event => selecting || event.ctrlKey || event.metaKey || event.shiftKey ? onSelect(event.shiftKey) : onOpen()} aria-label={`Abrir ${title}`}><Media file={file} onRatio={setRatio} onDuration={setSeconds}/>
       <span className="st-badges">{record && <span className="st-badge" title={modelDisplayName(record.model)}><ModelLogo model={record.model}/></span>}{(seconds > 0 || record?.resolution) && <span className="st-badge"><Icon name={file.kind === 'audio' ? 'volume' : file.kind} size={12}/>{file.kind === 'image' ? record?.resolution.toUpperCase() : seconds > 0 ? clock(seconds) : record?.resolution}</span>}</span></button>
     <button className="st-pickmark" role="checkbox" aria-checked={selected} aria-label={`Selecionar ${title}`} onClick={event => onSelect(event.shiftKey)}>{selected && <Icon name="check" size={13}/>}</button>
-    <div className="st-over"><Menu label="Ações" className="st-more" align="end" trigger={<Icon name="more" size={16}/>} items={fileMenu(file, project?.folders ?? [], project?.spaces ?? [])} onSelect={value => runAction(file, value, studio, mode)}/>
+    <div className="st-over"><Menu label="Ações" className="st-more" align="end" trigger={<Icon name="more" size={16}/>} items={items} onSelect={run}/>
       <button className={`st-fav ${file.favorite ? 'on' : ''}`} aria-pressed={file.favorite} aria-label="Favorito" onClick={() => actions.favorite([file], !file.favorite)}><Icon name="heart" size={15}/></button></div>
     {record && <button className="st-recreate" onClick={() => actions.recreate(record, file.projectId)}>Recriar</button>}
     {(fields.title || fields.model || fields.status || fields.tags || showProject) && <footer>{fields.title && <strong title={file.name}>{title}</strong>}{(fields.model || showProject) && <span className="st-facts">{facts}</span>}
@@ -145,9 +153,11 @@ function Card({ file, selected, selecting, showProject, mode, tags, height, onOp
   </article>;
 }
 function Working({ record, projectId, height }: { record: GenerationRecord; projectId: string; height: number }) {
-  const { actions, attempt, preferences: { shape } } = useStudio(), failed = record.status === 'erro', [width, tall] = record.aspectRatio.split(':').map(Number), ratio = width && tall ? width / tall : 1;
+  const { actions, attempt, menu, notify, preferences: { shape } } = useStudio(), failed = record.status === 'erro', [width, tall] = record.aspectRatio.split(':').map(Number), ratio = width && tall ? width / tall : 1;
   const cancel = () => void attempt(() => fetch(`/api/jobs/${record.id}`, { method: 'DELETE', headers: { 'X-Onun-Client': 'studio' } }).then(async response => { if (!response.ok) throw new Error((await response.json() as { error?: string }).error ?? 'Não foi possível cancelar.'); }), 'Cancelado aqui. Confira a cobrança no painel do provedor.');
-  return <article className={`st-card st-working ${failed ? 'failed' : ''}`} style={shape === 'linha' ? { flex: `0 1 ${ratio * height}px`, minWidth: 220 } : undefined}><div className="st-card-media" style={shape === 'linha' ? { height } : { aspectRatio: shape === 'quadrado' ? 1 : Math.min(ratio, 1.8) }}>{failed ? <p>{record.error || 'A geração falhou.'}</p> : <><Eye/><p>{record.basePrompt}</p></>}</div>
+  const items: MenuItem[] = [{ label: 'Recriar', value: 'recreate', icon: 'undo' }, { label: 'Copiar prompt', value: 'copy', icon: 'copy' }, ...(failed ? [] : [{ label: 'Cancelar geração', value: 'cancel', icon: 'close' as const, danger: true, separator: true }])];
+  const run = (value: string) => { if (value === 'recreate') actions.recreate(record, projectId); else if (value === 'cancel') cancel(); else void navigator.clipboard.writeText(record.basePrompt).then(() => notify('Prompt copiado.')).catch(() => notify('Não foi possível copiar.')); };
+  return <article className={`st-card st-working ${failed ? 'failed' : ''}`} onContextMenu={event => menu(event, record.title, items, run)} style={shape === 'linha' ? { flex: `0 1 ${ratio * height}px`, minWidth: 220 } : undefined}><div className="st-card-media" style={shape === 'linha' ? { height } : { aspectRatio: shape === 'quadrado' ? 1 : Math.min(ratio, 1.8) }}>{failed ? <p>{record.error || 'A geração falhou.'}</p> : <><Eye/><p>{record.basePrompt}</p></>}</div>
     <footer><strong>{record.title} · v{String(record.version).padStart(2, '0')}</strong><div className="st-marks"><span className="st-facts">{failed ? 'Não gerou' : 'Gerando…'}</span><button className="st-link" onClick={failed ? () => actions.recreate(record, projectId) : cancel}>{failed ? 'Recriar' : 'Cancelar'}</button></div></footer></article>;
 }
 
@@ -184,11 +194,20 @@ export function Files({ files, all = files, records = [], projectId, active, by 
   const { focus, focusOn } = studio;
   useEffect(() => { if (active && focus && files.some(file => keyOf(file) === focus)) { setOpened(focus); focusOn(''); } }, [active, focus, focusOn, files]);
   const step = useCallback((move: 1 | -1) => setOpened(id => { const next = files[files.findIndex(file => keyOf(file) === id) + move]; return next ? keyOf(next) : id; }), [files]);
-  const card = (file: StudioFile) => <Card key={keyOf(file) + file.bytes} file={file} selected={picked.has(keyOf(file))} selecting={selection.length > 0} showProject={showProject} mode={mode} tags={tags} height={height} onOpen={() => setOpened(keyOf(file))} onSelect={range => select(file, range)} onDrag={() => picked.has(keyOf(file)) ? selection : [file]}/>;
+  const card = (file: StudioFile) => <Card key={keyOf(file) + file.bytes} file={file} selected={picked.has(keyOf(file))} selecting={selection.length > 0} showProject={showProject} mode={mode} tags={tags} height={height} onOpen={() => setOpened(keyOf(file))} onSelect={range => select(file, range)} onDrag={() => picked.has(keyOf(file)) ? selection : [file]} onMenu={event => { if (selection.length < 2 || !picked.has(keyOf(file))) return false; studio.menu(event, `${selection.length} selecionados`, bulkItems, bulk); return true; }}/>;
   /** Mosaico: cada item entra na coluna mais curta, então a ordem de leitura continua por linha. */
   const mosaic = (items: { node: React.ReactNode; tall: number }[]) => { const stacks = Array.from({ length: columns }, () => ({ tall: 0, nodes: [] as React.ReactNode[] })); for (const item of items) { const stack = stacks.reduce((least, next) => next.tall < least.tall - .01 ? next : least); stack.nodes.push(item.node); stack.tall += item.tall; } return <div className="st-mosaic">{stacks.map((stack, column) => <div key={column}>{stack.nodes}</div>)}</div>; };
   const bulkFolders = folders ?? (selection.length && selection.every(file => file.projectId === selection[0].projectId) ? studio.data.projects.find(item => item.id === selection[0].projectId)?.folders : undefined);
 
+  const moves: MenuItem[] = [...(bulkFolders ? folderItems(bulkFolders, '*') : []), { label: 'Para outro projeto', value: 'move', icon: 'folders', separator: !!bulkFolders }, { label: 'Copiar para outro projeto', value: 'copy', icon: 'copy' }], loved = selection.every(file => file.favorite);
+  const bulkItems: MenuItem[] = [{ label: 'Status', value: 'status', icon: 'status-none', children: statusItems().map(item => ({ ...item, value: `status:${item.value}` })) }, { label: loved ? 'Tirar dos favoritos' : 'Favoritar', value: 'favorite', icon: 'heart' }, { label: 'Mover', value: 'moves', icon: 'folder', children: moves }, { label: 'Baixar', value: 'download', icon: 'export' }, { label: `Mandar ${selection.length} para a Lixeira`, value: 'trash', icon: 'trash', danger: true, separator: true }];
+  const bulk = (value: string) => {
+    if (value.startsWith('status:')) return actions.status(selection, value.slice(7) as FileStatus);
+    if (value === 'favorite') return actions.favorite(selection, !loved);
+    if (value === 'download') return actions.download(selection);
+    if (value === 'trash') actions.trash(selection); else if (value === 'move' || value === 'copy') actions.transfer(selection, value === 'copy'); else if (value === 'new-folder') studio.dialog({ type: 'folder', projectId: selection[0].projectId, files: selection }); else actions.move(selection, { folder: value.slice(7) });
+    clear();
+  };
   return <div className={`st-files ${selection.length ? 'selecting' : ''}`} ref={box}>
     {empties ? <div className="st-empty">{empty}</div> : [...groups].map(([label, items], position) => {
       const chosen = items.length > 0 && items.every(file => picked.has(keyOf(file))), busy = position ? [] : working.map(record => ({ node: <Working key={record.id} record={record} projectId={projectId ?? ''} height={height}/>, tall: 1 }));
@@ -199,7 +218,7 @@ export function Files({ files, all = files, records = [], projectId, active, by 
       <Menu label="Status da seleção" className="st-tool" trigger={<><Icon name="status-none" size={16}/><span>Status</span></>} items={statusItems()} onSelect={value => actions.status(selection, value as FileStatus)}/>
       <Popover label="Tags da seleção" className="st-tool" width={240} trigger={<><Icon name="tag" size={16}/><span>Tags</span></>}>{() => <TagEditor files={selection} known={tags}/>}</Popover>
       <IconButton icon="heart" label={selection.every(file => file.favorite) ? 'Tirar dos favoritos' : 'Favoritar'} onClick={() => actions.favorite(selection, !selection.every(file => file.favorite))}/>
-      <Menu label="Mover" className="st-tool" trigger={<><Icon name="folder" size={16}/><span>Mover</span></>} items={[...(bulkFolders ? folderItems(bulkFolders, '*') : []), { label: 'Para outro projeto', value: 'move', icon: 'folders', separator: !!bulkFolders }, { label: 'Copiar para outro projeto', value: 'copy', icon: 'copy' }]} onSelect={value => { if (value === 'move' || value === 'copy') actions.transfer(selection, value === 'copy'); else if (value === 'new-folder') studio.dialog({ type: 'folder', projectId: selection[0].projectId, files: selection }); else actions.move(selection, { folder: value.slice(7) }); clear(); }}/>
+      <Menu label="Mover" className="st-tool" trigger={<><Icon name="folder" size={16}/><span>Mover</span></>} items={moves} onSelect={bulk}/>
       <Menu label="Biblioteca" className="st-tool" trigger={<><Icon name="book" size={16}/><span>Biblioteca</span></>} items={[...LIBRARY_KINDS.map(kind => ({ label: LIBRARY_ONE[kind], value: kind })), { label: 'Tirar da Biblioteca', value: '', separator: true }]} onSelect={value => actions.library(selection, (value || null) as LibraryKind | null)}/>
       <IconButton icon="export" label="Baixar" onClick={() => actions.download(selection)}/><IconButton icon="trash" label="Mandar para a Lixeira" onClick={() => { actions.trash(selection); clear(); }}/></div>}
     {current && active && <Detail file={current} mode={mode} onClose={() => setOpened(null)} onStep={step}/>}

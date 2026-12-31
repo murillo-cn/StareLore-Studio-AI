@@ -239,3 +239,27 @@ test('organização: pastas, tags, biblioteca, cor e lixeira que volta', async (
     assert.equal(spaces.color, '#123456');
   } finally { await s.clean(); }
 });
+
+test('Space: duplicar, renomear, mover, Lixeira e restaurar, inclusive o principal', async () => {
+  const s = await start();
+  try {
+    const a = await s.call<StudioProject>('/api/studio/projects', 'POST', { name: 'A' }), b = await s.call<StudioProject>('/api/studio/projects', 'POST', { name: 'B' });
+    type Doc = { id: string; name: string; revision: number; nodes: { id: string; media?: string }[] };
+    const read = (id: string) => s.call<Doc>(`/api/projects/${id}`), route = (project: string) => `/api/studio/projects/${project}/spaces`, spaces = async (project: string) => (await s.call<StudioOverview>('/api/studio/overview')).projects.find(item => item.id === project)!.spaces;
+    const main = await read(a.id), media = `/api/projects/${a.id}/assets/foto.png`;
+    await mkdir(join(s.workspace, 'Clientes', a.client, 'A', '.estudio', 'spaces', a.id, 'assets'), { recursive: true }); await writeFile(join(s.workspace, 'Clientes', a.client, 'A', '.estudio', 'spaces', a.id, 'assets', 'foto.png'), PNG);
+    await s.call(`/api/projects/${a.id}`, 'PUT', { project: { ...main, nodes: [{ id: 'n1', kind: 'image', title: 'Foto', x: 0, y: 0, width: 300, prompt: '', model: 'm', provider: 'higgsfield', aspectRatio: '1:1', resolution: '1k', count: 1, status: 'none', media }] }, expectedRevision: main.revision });
+    const { id: copy } = await s.call<{ id: string }>(route(a.id), 'POST', { from: a.id }), copied = await read(copy);
+    assert.equal(copied.nodes[0].media, media.replace(a.id, copy), 'a cópia usa a mídia dela'); assert.equal((await fetch(s.base + copied.nodes[0].media)).status, 200);
+    await s.call(route(a.id), 'PATCH', { spaceId: copy, name: 'Storyboard', status: 'review' }); await s.call(route(a.id), 'PATCH', { spaceId: copy, projectId: b.id });
+    const moved = (await spaces(b.id)).find(item => item.id === copy)!; assert.deepEqual([moved.name, moved.status, (await spaces(a.id)).some(item => item.id === copy)], ['Storyboard', 'review', false]);
+    await assert.rejects(s.call(route(a.id), 'PATCH', { spaceId: copy, name: 'Fora' }), /não encontrado/);
+    const gone = await s.call<{ id: string }>(`${route(b.id)}?id=${copy}`, 'DELETE'); assert.ok(!(await spaces(b.id)).some(item => item.id === copy));
+    const trash = await s.call<TrashItem[] | { items: TrashItem[] }>('/api/studio/trash'), item = (Array.isArray(trash) ? trash : trash.items).find(entry => entry.id === gone.id)!; assert.deepEqual([item.kind, item.name, item.project], ['space', 'Storyboard', 'B']);
+    await s.call('/api/studio/trash/restore', 'POST', { id: gone.id }); assert.equal((await read(copy)).nodes.length, 1); assert.equal((await fetch(s.base + copied.nodes[0].media)).status, 200);
+    // O principal tem o id do projeto: esvazia, mas o projeto e o Motion ficam
+    const first = await s.call<{ id: string }>(`${route(a.id)}?id=${a.id}`, 'DELETE'); assert.equal((await read(a.id)).nodes.length, 0);
+    await s.call('/api/studio/trash/restore', 'POST', { id: first.id }); assert.equal((await read(a.id)).nodes[0].media, media); assert.equal((await fetch(s.base + media)).status, 200);
+    await s.call(route(a.id), 'PATCH', { spaceId: a.id, projectId: b.id }); assert.equal((await read(a.id)).nodes.length, 0); assert.ok((await spaces(b.id)).some(item => item.name === 'A' && item.nodes === 1));
+  } finally { await s.clean(); }
+});

@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.10.0 (2026-12-31)
+
+- Vídeo de referência no VidLab e no Higgsfield, painel de criar na lateral esquerda e menu do botão direito em arquivos, Spaces, projetos, pastas e abas. Spaces agora podem ser renomeados, duplicados, movidos e mandados para a Lixeira.
+
 ## 1.9.0 (2026-12-31)
 
 - Space com páginas para organizar por episódio, etapa ou cliente. Selecione vários blocos arrastando no fundo, mova todos juntos, agrupe com Ctrl+G, organize, alinhe, duplique e mande para outra página. Gerar vários mostra o preço total antes.

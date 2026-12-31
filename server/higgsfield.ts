@@ -56,7 +56,7 @@ export function describeHiggsfield(entry:HiggsfieldEntry){
  const audioField=entry.kind==='video'?audioControl(properties):undefined;const audio=!!audioField;
  const defaults={...(audio?{generateAudio:defaultValue(property(properties[audioField!.field]))===undefined?true:defaultValue(property(properties[audioField!.field]))===audioField!.on}:{}),aspectRatio:defaultValue(property(properties.aspect_ratio??{})),resolution:defaultValue(property(properties.resolution??{})),duration:defaultValue(durationSchema)!==undefined?Number(defaultValue(durationSchema)):undefined,count:countField?defaultValue(countSchema)??1:1};
  const counts=countField?(Array.isArray(countSchema.enum)?countSchema.enum.filter((n:unknown)=>typeof n==='number'&&n>=1&&n<=4):[1,2,3,4].filter(n=>n>=(countSchema.minimum??1)&&n<=(countSchema.maximum??4))):[1];
- return{id:entry.id,name:entry.name,provider:'higgsfield' as const,kind:entry.kind,canonicalId:identity(entry),supported:!unavailableReason,...(unavailableReason?{unavailableReason}:{}),capabilities:{...(entry.kind==='video'?{audio}:{}),requiredInputs,referenceFields,aspectRatios:values('aspect_ratio'),resolutions:values('resolution'),durations:values('duration').map(Number).filter(Number.isFinite),durationRange:properties.duration?{min:durationSchema.minimum,max:durationSchema.maximum}:undefined,counts,defaults,sourceUrl:entry.sourceUrl}};
+ return{id:entry.id,name:entry.name,provider:'higgsfield' as const,kind:entry.kind,canonicalId:identity(entry),supported:!unavailableReason,...(unavailableReason?{unavailableReason}:{}),capabilities:{...(entry.kind==='video'?{audio}:{}),requiredInputs,referenceFields,...(entry.kind==='video'&&property(properties.video_urls??{}).type==='array'?{videoReferences:{max:property(properties.video_urls).maxItems??1,mb:100,types:['video/mp4','video/quicktime']}}:{}),aspectRatios:values('aspect_ratio'),resolutions:values('resolution'),durations:values('duration').map(Number).filter(Number.isFinite),durationRange:properties.duration?{min:durationSchema.minimum,max:durationSchema.maximum}:undefined,counts,defaults,sourceUrl:entry.sourceUrl}};
 }
 
 function preferred(schema:Json,value:unknown,field:string){const p=property(schema);const choices=Array.isArray(p.enum)?p.enum:undefined;let candidate=value;
@@ -69,8 +69,8 @@ function preferred(schema:Json,value:unknown,field:string){const p=property(sche
  return candidate;
 }
 
-export function buildHiggsfieldInput(entry:HiggsfieldEntry,input:{prompt:string;aspectRatio:string;resolution:string;duration?:number;generateAudio?:boolean;count:number;references:string[]}){
- const description=describeHiggsfield(entry);if(!description.supported)throw new HttpError(400,description.unavailableReason!,'unsupported_model');
+export function buildHiggsfieldInput(entry:HiggsfieldEntry,input:{prompt:string;aspectRatio:string;resolution:string;duration?:number;generateAudio?:boolean;count:number;references:string[];videos?:string[]}){
+ const videos=input.videos??[];const description=describeHiggsfield(entry);if(!description.supported)throw new HttpError(400,description.unavailableReason!,'unsupported_model');
  const properties=entry.schema.properties as Record<string,Json>;const body:Json={};
  for(const[name,schema]of Object.entries(properties)){const value=defaultValue(property(schema));if(value!==undefined)body[name]=structuredClone(value);}
  const proposed:Json={prompt:input.prompt,aspect_ratio:input.aspectRatio,resolution:input.resolution,duration:input.duration,num_images:input.count,num_outputs:input.count,n:input.count,batch_size:input.count};
@@ -79,7 +79,13 @@ export function buildHiggsfieldInput(entry:HiggsfieldEntry,input:{prompt:string;
  if(audio&&input.generateAudio!==undefined)body[audio.field]=input.generateAudio?audio.on:audio.off;
  const fields=description.capabilities.referenceFields;
  if(input.count>1&&!['num_images','num_outputs','n','batch_size'].some(name=>properties[name]))throw new HttpError(400,'Este modelo gera uma saída por solicitação.','unsupported_count');
- if(!input.references.length&&description.capabilities.requiredInputs.some(name=>fields.includes(name)))throw new HttpError(400,'Conecte uma referência de imagem para usar este modelo.','missing_references');
+ if(videos.length){
+  const limits=description.capabilities.videoReferences;
+  if(!limits)throw new HttpError(400,'Este modelo não aceita vídeo de referência.','unsupported_references');
+  if(videos.length>limits.max)throw new HttpError(400,`Este modelo aceita no máximo ${limits.max} ${limits.max===1?'vídeo':'vídeos'} de referência.`,'unsupported_references');
+  body.video_urls=videos;
+ }
+ if(!input.references.length&&!videos.length&&description.capabilities.requiredInputs.some(name=>fields.includes(name)))throw new HttpError(400,'Conecte uma referência de imagem para usar este modelo.','missing_references');
  if(input.references.length){
   const array=imageArrays.find(name=>fields.includes(name));
   if(array)body[array]=input.references;
@@ -96,13 +102,14 @@ export function buildHiggsfieldInput(entry:HiggsfieldEntry,input:{prompt:string;
  return body;
 }
 
-export function selectHiggsfield(entries:HiggsfieldEntry[],id:string,kind:'image'|'video',references:number|boolean){
+export function selectHiggsfield(entries:HiggsfieldEntry[],id:string,kind:'image'|'video',references:number|boolean,videos=0){
  const selected=entries.find(entry=>entry.id===id&&entry.kind===kind);if(!selected)throw new HttpError(400,'Selecione um modelo do catálogo Higgsfield.','unsupported_model');
  const initial=describeHiggsfield(selected);if(!initial.supported)throw new HttpError(400,initial.unavailableReason!,'unsupported_model');
  const count=typeof references==='number'?references:references?1:0;
  const suitable=(entry:HiggsfieldEntry)=>{
   const info=describeHiggsfield(entry);if(!info.supported)return false;
   const fields=info.capabilities.referenceFields;
+  if(videos){if((info.capabilities.videoReferences?.max??0)<videos)return false;if(!count)return true;}
   if(!count)return!info.capabilities.requiredInputs.some(name=>fields.includes(name));
   const array=imageArrays.find(name=>fields.includes(name));
   if(array){const p=property(entry.schema.properties[array]);return count>=(p.minItems??0)&&count<=(p.maxItems??Infinity);}

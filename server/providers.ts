@@ -1,17 +1,20 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { providerSchema, type Provider } from './credentials.js';
 import { HttpError } from './errors.js';
 import { parseFileUrl, type Cost } from '../shared/studio.js';
-import {HiggsfieldCatalog,buildHiggsfieldInput,selectHiggsfield} from './higgsfield.js';
+import {HiggsfieldCatalog,buildHiggsfieldInput,describeHiggsfield,selectHiggsfield} from './higgsfield.js';
 import {buildOpenRouterInput,describeOpenRouter,type OpenRouterParameters} from './openrouter.js';
 import {providerErrorMessage} from './providerErrors.js';
-import { ASSISTANT_IDS, MAX_VIDEO_SECONDS } from '../shared/modelCatalog.js';
+import { ASSISTANT_IDS, MAX_VIDEO_SECONDS, type VideoLimits } from '../shared/modelCatalog.js';
 import type { Assistants } from './assistants.js';
 import { buildMagnificInput, magnificCost, magnificCreation, magnificModels, magnificPath, magnificTablePrice, selectMagnific } from './magnific.js';
 import { openRouterImageCost, openRouterVideoCost } from './openrouterPricing.js';
 import { buildVidLabInput, describeVidLab, readVidLab, vidLabCost, vidLabResult, type VidLabModel } from './vidlab.js';
 
+export const VIDEO_ASSET = /^\/api\/(?:projects\/([a-zA-Z0-9_-]+)\/)?assets\/([a-zA-Z0-9_-]+\.(?:mp4|mov|webm))$/;
+export interface LocalVideo { path: string; size: number; mime: string }
 export const generationSchema = z.object({
   provider: providerSchema,
   /** Motion escrito pelo Claude ou GPT já conectado no computador, sem chave de API. */
@@ -25,6 +28,10 @@ export const generationSchema = z.object({
   generateAudio: z.boolean().optional(),
   count: z.number().int().min(1).max(4).default(1),
   references: z.array(z.string().max(12_000_000).refine(value => /^https:\/\//.test(value) || /^data:image\/(png|jpeg|webp);base64,/.test(value) || /^\/api\/(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/[a-zA-Z0-9_-]+\.(png|jpe?g|webp)$/.test(value) || /\.(png|jpe?g|webp)$/i.test(value) && parseFileUrl(value) !== null)).max(8).default([]),
+  /** Vídeos de referência: endereço público ou arquivo de um projeto. */
+  videos: z.array(z.string().max(4000).refine(value => /^https:\/\//.test(value) || VIDEO_ASSET.test(value) || /\.(mp4|mov|webm)$/i.test(value) && parseFileUrl(value) !== null, 'Use um vídeo MP4, MOV ou WebM como referência.')).max(10).optional(),
+  /** Soma da duração desses vídeos: alguns provedores cobram por ela. */
+  videoSeconds: z.number().finite().positive().max(3600).optional(),
   projectId: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/).optional(),
   nodeId: z.string().max(100).optional(),
   requestId: z.string().uuid().optional(),
@@ -78,6 +85,9 @@ function imageBytes(reference:string){
 const ORIGINS: Record<Provider, string> = { openrouter: 'https://openrouter.ai/api/v1', higgsfield: 'https://api.higgsfield.ai', magnific: 'https://api.magnific.com', vidlab: 'https://vidlab.ai/v1' };
 /** Endereço de faz de conta: o preço depende das opções, não de qual imagem vai junto. */
 const standIn = (reference: string, index: number) => reference.startsWith('https://') ? reference : `https://upload.higgsfield.ai/reference-${index}.png`;
+const stoodIn = (input: GenerationRequest) => ({ ...input, references: input.references.map(standIn), ...(input.videos ? { videos: input.videos.map((video, index) => video.startsWith('https://') ? video : `https://upload.higgsfield.ai/reference-${index}.mp4`) } : {}) });
+
+const NO_VIDEO = 'Este modelo não aceita vídeo de referência. Use um do VidLab ou do Higgsfield que aceite.';
 
 export class Providers {
   private cache = new Map<string, { expires: number; models: Model[] }>();
@@ -94,7 +104,7 @@ export class Providers {
       method, redirect: 'error',
       headers: { 'Content-Type': 'application/json', ...(authorization ? { [provider === 'magnific' ? 'x-magnific-api-key' : 'Authorization']: authorization } : {}), ...(provider === 'openrouter' ? { 'X-Title': 'StareLore Studio' } : {}), ...extra },
       body: Buffer.isBuffer(body) ? new Uint8Array(body) : body ? JSON.stringify(body) : undefined,
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(20_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(Buffer.isBuffer(body) ? 900_000 : 120_000)]) : AbortSignal.timeout(20_000),
     });
     if (!response.ok) {
       let errorBody: unknown;
@@ -161,12 +171,27 @@ export class Providers {
     if (reference.startsWith('https://')) return reference;
     const { mime, bytes } = imageBytes(reference);
     if (bytes.length > 20_000_000) throw new HttpError(400, 'O VidLab aceita referências de até 20 MB.', 'invalid_reference');
+    return this.vidlabUpload(mime, bytes, signal);
+  }
+  /** Só abre o arquivo na hora de enviar: vídeo não passa pela tela nem fica no histórico. */
+  private videos(input: GenerationRequest, limits: VideoLimits | undefined, openVideo: ((url: string) => Promise<LocalVideo>) | undefined, send: (mime: string, bytes: Buffer) => Promise<string>) {
+    return this.upload(input.videos ?? [], async reference => {
+      if (reference.startsWith('https://')) return reference;
+      if (!openVideo) throw new HttpError(400, 'Vídeo de referência inválido.', 'invalid_reference');
+      const file = await openVideo(reference), mb = limits?.mb ?? 100;
+      if (file.size > mb * 1_000_000) throw new HttpError(400, `Este modelo aceita vídeos de referência de até ${mb} MB.`, 'invalid_reference');
+      if (limits?.types?.length && !limits.types.includes(file.mime)) throw new HttpError(400, `Este modelo aceita vídeo de referência em ${limits.types.map(type => type === 'video/quicktime' ? 'MOV' : type.slice(6).toUpperCase()).join(' ou ')}.`, 'invalid_reference');
+      return send(file.mime, await readFile(file.path));
+    });
+  }
+  private async vidlabUpload(mime: string, bytes: Buffer, signal: AbortSignal) {
     const url = ((await this.json('vidlab', '/uploads', 'POST', bytes, signal, true, { 'Content-Type': mime })).data as Json | undefined)?.url;
     if (typeof url !== 'string' || !url.startsWith('https://')) throw new HttpError(502, 'O provedor não retornou uma URL de upload válida.', 'invalid_upload');
     return url;
   }
 
-  async submit(input: GenerationRequest, signal: AbortSignal, id: string = input.requestId ?? randomUUID()): Promise<Json> {
+  async submit(input: GenerationRequest, signal: AbortSignal, id: string = input.requestId ?? randomUUID(), openVideo?: (url: string) => Promise<LocalVideo>): Promise<Json> {
+    if (input.videos?.length && input.provider !== 'vidlab' && input.provider !== 'higgsfield') throw new HttpError(400, NO_VIDEO, 'unsupported_references');
     if (input.kind === 'motion') {
       if (input.assistant) {
         if (!this.assistants) throw new HttpError(400, 'Claude e GPT não estão disponíveis aqui.', 'unsupported_provider');
@@ -191,8 +216,9 @@ export class Providers {
     }
     if (input.provider === 'vidlab') {
       const model = await this.vidlabModel(input);
-      buildVidLabInput(model, { ...input, references: input.references.map(standIn) }); // Confere tudo antes de enviar imagens.
-      return vidLabResult(await this.json('vidlab', '/generations', 'POST', buildVidLabInput(model, { ...input, references: await this.upload(input.references, reference => this.vidlabReference(reference, signal)) }), signal, true, { 'Idempotency-Key': id }));
+      buildVidLabInput(model, stoodIn(input)); // Confere tudo antes de enviar arquivos.
+      const [references, videos] = await Promise.all([this.upload(input.references, reference => this.vidlabReference(reference, signal)), this.videos(input, describeVidLab(model).capabilities?.videoReferences, openVideo, (mime, bytes) => this.vidlabUpload(mime, bytes, signal))]);
+      return vidLabResult(await this.json('vidlab', '/generations', 'POST', buildVidLabInput(model, { ...input, references, videos }), signal, true, { 'Idempotency-Key': id }));
     }
     if (input.provider === 'magnific') {
       if (input.references.some(reference => reference.startsWith('data:') && imageBytes(reference).bytes.length > 10_000_000)) throw new HttpError(400, 'O Magnific aceita referências de até 10 MB.', 'invalid_reference');
@@ -200,17 +226,18 @@ export class Providers {
       return magnificCreation(await this.json('magnific', magnificPath(model), 'POST', buildMagnificInput(model, input), signal));
     }
     const catalog=await this.higgsfield.entries();
-    const model=selectHiggsfield(catalog.entries,input.model,input.kind,input.references.length);
-    buildHiggsfieldInput(model,{...input,references:input.references.map((reference,index)=>reference.startsWith('data:')?`https://upload.higgsfield.ai/reference-${index}.png`:reference)}); // Validate structure before uploading; data URLs become public URLs.
-    const publicReferences=await this.upload(input.references,reference=>this.higgsfieldReference(reference,signal));
-    const body=buildHiggsfieldInput(model,{...input,references:publicReferences});
+    const model=selectHiggsfield(catalog.entries,input.model,input.kind,input.references.length,input.videos?.length);
+    buildHiggsfieldInput(model,stoodIn(input)); // Validate structure before uploading; local files become public URLs.
+    const [publicReferences,videos]=await Promise.all([this.upload(input.references,reference=>this.higgsfieldReference(reference,signal)),this.videos(input,describeHiggsfield(model).capabilities.videoReferences,openVideo,(mime,bytes)=>this.higgsfieldUpload(mime,bytes,signal))]);
+    const body=buildHiggsfieldInput(model,{...input,references:publicReferences,videos});
     return this.json('higgsfield', `/${model.id}`, 'POST', body, signal);
   }
 
   /** Preço para exatamente estes parâmetros, no provedor escolhido. Não gera nada e não cobra. */
   async estimate(input: GenerationRequest): Promise<Cost | null> {
     if (input.kind === 'motion') return null;
-    if (input.provider === 'vidlab') return vidLabCost(await this.json('vidlab', '/estimate', 'POST', buildVidLabInput(await this.vidlabModel(input), { ...input, references: input.references.map(standIn) }), undefined, false));
+    if (input.videos?.length && input.provider !== 'vidlab' && input.provider !== 'higgsfield') throw new HttpError(400, NO_VIDEO, 'unsupported_references');
+    if (input.provider === 'vidlab') return vidLabCost(await this.json('vidlab', '/estimate', 'POST', buildVidLabInput(await this.vidlabModel(input), stoodIn(input)), undefined, false));
     if (input.provider === 'magnific') {
       const model = selectMagnific(input.model, input.kind), path = magnificPath(model), body = buildMagnificInput(model, { ...input, references: input.references.map(standIn) });
       if (input.references.every(reference => reference.startsWith('https://'))) return magnificCost(await this.json('magnific', `${path}?dry_run=true`, 'POST', body));
@@ -223,8 +250,8 @@ export class Providers {
       return openRouterVideoCost(this.openRouterPrices.get(`video:${input.model}`), input);
     }
     const catalog = await this.higgsfield.entries();
-    const model = selectHiggsfield(catalog.entries, input.model, input.kind, input.references.length);
-    const body = buildHiggsfieldInput(model, { ...input, references: input.references.map(standIn) });
+    const model = selectHiggsfield(catalog.entries, input.model, input.kind, input.references.length, input.videos?.length);
+    const body = buildHiggsfieldInput(model, stoodIn(input));
     const result = await this.json('higgsfield', `/estimate/${model.id}`, 'POST', body);
     const number = (value: unknown) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : undefined;
     const credits = number(result.credits), usd = number(result.usd);
@@ -243,6 +270,9 @@ export class Providers {
   private async higgsfieldReference(reference:string,signal:AbortSignal){
     if(reference.startsWith('https://'))return reference;
     const{mime,bytes}=imageBytes(reference);
+    return this.higgsfieldUpload(mime,bytes,signal);
+  }
+  private async higgsfieldUpload(mime:string,bytes:Buffer,signal:AbortSignal){
     const result=await this.json('higgsfield','/files/generate-upload-url','POST',{content_type:mime},signal);
     const validUrl=(value:unknown)=>{try{const url=new URL(String(value));return url.protocol==='https:'&&!url.username&&!url.password&&url.hostname!=='localhost'&&!url.hostname.endsWith('.local')?url.href:null;}catch{return null;}};
     const uploadUrl=validUrl(result.upload_url),publicUrl=validUrl(result.public_url);
@@ -255,7 +285,7 @@ export class Providers {
     if(headers.get('Content-Type')!==mime)throw new HttpError(502,'O formato do upload não corresponde à referência.','invalid_upload');
     // Signed storage PUTs require a known byte length, including streamed transports.
     headers.set('Content-Length',String(bytes.byteLength));
-    const response=await this.request(uploadUrl,{method:'PUT',headers,body:bytes,redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(120000)])});
+    const response=await this.request(uploadUrl,{method:'PUT',headers,body:new Uint8Array(bytes),redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(900000)])});
     await response.body?.cancel();if(!response.ok)throw new HttpError(502,`Não foi possível enviar a referência ao provedor (HTTP ${response.status}).`,'upload_failed');
     return publicUrl;
   }

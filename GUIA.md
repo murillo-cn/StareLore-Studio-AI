@@ -90,7 +90,8 @@ Quem já usava a pasta `StareLore Studio` continua nela.
 - O botão **Gerar** mostra o preço antes. `Ctrl+Enter` também gera.
 - **Nome da cena:** o mesmo nome vira v01, v02, v03. Ex.: `S03 Carro na chuva`.
 - **Recriar** preenche prompt, modelo e referências do original. Só gasta quando você clica em Gerar.
-- **Referência** aceita arquivo do PC, imagem colada ou de outro projeto.
+- **Referência** aceita imagem ou vídeo: do PC, colado, arrastado para o painel ou de outro projeto. Vídeo (MP4, MOV ou WebM) só em Vídeo e Cinema, e nem todo modelo aceita: se não aceitar, o painel avisa e oferece um que aceita. Alguns cobram também pelos segundos do vídeo de referência, e o preço no botão já conta isso.
+- **Botão direito** em arquivos, Spaces, projetos, pastas, gerações em andamento e abas abre as opções: ver informações, recriar, mover, copiar, renomear, status, Lixeira. Com vários arquivos selecionados, vale para todos. Space aberto numa aba precisa ser fechado antes de renomear, mover ou excluir.
 - **Gastos** soma por cliente, projeto, cena, provedor e modelo. Crédito de um provedor nunca é somado ao de outro. A cobrança oficial é a do painel de cada um.
 
 ## Configurações
@@ -104,7 +105,7 @@ Tudo na engrenagem, no canto direito.
 
 ## Provedores, preço e saldo
 
-Na barra de criar, o botão do provedor mostra **quem vai cobrar e quanto há na conta**. Clique para comparar o preço do mesmo modelo em cada um e trocar. Se o saldo não cobre, ele fica amarelo.
+No painel de criar, à esquerda, o botão do provedor mostra **quem vai cobrar e quanto há na conta**. Clique para comparar o preço do mesmo modelo em cada um e trocar. Se o saldo não cobre, ele fica amarelo.
 
 | Provedor | Preço antes de gerar | Saldo |
 | --- | --- | --- |

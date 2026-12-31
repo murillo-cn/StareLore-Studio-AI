@@ -1,6 +1,6 @@
 # Continuidade do projeto
 
-Passagem de bastão, escrita em 30/12/2026 na versão **1.8.0** e atualizada no mesmo dia, na **1.8.1** e na **1.9.0**. Até aqui o trabalho foi feito numa sessão do Claude na nuvem. **A partir de agora o projeto segue localmente, no PC do usuário (Windows).**
+Passagem de bastão, escrita em 30/12/2026 na versão **1.8.0** e atualizada no mesmo dia, na **1.8.1**, na **1.9.0** e na **1.10.0** (31/12). Até aqui o trabalho foi feito numa sessão do Claude na nuvem. **A partir de agora o projeto segue localmente, no PC do usuário (Windows).**
 
 Leia nesta ordem: [CLAUDE.md](../CLAUDE.md) (regras e mapa do código), este arquivo (o que foi feito, o que falta), [GUIA.md](../GUIA.md) (uso) e [CHANGELOG.md](../CHANGELOG.md).
 
@@ -44,7 +44,7 @@ node desktop/node_modules/electron/install.js
 
 ## 2. Situação das Releases
 
-`v1.8.0` e `v1.8.1` estão publicadas, as duas montadas, instaladas, testadas e publicadas pelo robô. A 1.9.0 (páginas, grupos e seleção de vários no Space) está pronta no PC e sai quando o usuário pedir o `git push`. Para conferir: `gh release list` e `gh run list --limit 5`.
+`v1.8.0` e `v1.8.1` estão publicadas, as duas montadas, instaladas, testadas e publicadas pelo robô. A 1.9.0 (páginas, grupos e seleção de vários no Space) e a 1.10.0 (vídeo de referência, painel de criar na lateral, botão direito) estão prontas no PC e saem quando o usuário pedir o `git push`. Vídeo de referência foi testado com provedor falso e com o preço real do VidLab; nenhuma geração paga foi feita. Magnific e OpenRouter não têm essa entrada confirmada, então o app avisa e oferece a troca. Para conferir: `gh release list` e `gh run list --limit 5`.
 
 ---
 

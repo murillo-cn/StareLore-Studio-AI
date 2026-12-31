@@ -8,7 +8,7 @@ import { api } from '../../lib/api';
 import { loadModelCatalog, type ProviderSettings } from '../../lib/modelCatalog';
 import { Eye, Logo } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
-import { IconButton, Menu } from '../../components/ui';
+import { ContextMenu, IconButton, Menu, type MenuItem } from '../../components/ui';
 import { Settings, type SettingsTab } from '../settings/Settings';
 import { useTheme } from '../../lib/theme';
 import { newNode } from '../canvas/seed';
@@ -20,7 +20,7 @@ import { Page } from './Pages';
 import { Search } from './Search';
 import { FolderSettings, GeneralSettings } from './SettingsPanels';
 import { Studio as Context, loadPreferences, storePreferences, type DialogState, type FileActions, type Preferences, type StudioContext } from './context';
-import { routeFor } from './options';
+import { DEFAULT_MODELS, routeFor } from './options';
 import { fileAction, message, studio, uploadFile } from './studioApi';
 import { PINNED, backIn, closeIn, describe, goIn, isPinned, loadTabs, openIn, storeTabs, toUrl, type Place, type Tab, type TabState } from './tabs';
 import '../settings/settings.css';
@@ -34,6 +34,7 @@ export function Studio() {
   const [state, setState] = useState<TabState>(loadTabs), [seen, setSeen] = useState<Set<string>>(() => new Set([state.active])), [data, setData] = useState<StudioOverview | null>(null), [error, setError] = useState(''), [revision, setRevision] = useState(0), [draftRevision, setDraftRevision] = useState(0), [focus, focusOn] = useState('');
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null), [dialog, setDialog] = useState<DialogState | null>(null), [searching, setSearching] = useState(false), [settings, setSettings] = useState<SettingsTab | null>(null), { name: product } = useTheme(), [preferences, setPreferences] = useState<Preferences>(loadPreferences);
   const [models, setModels] = useState<CatalogModel[]>([]), [configured, setConfigured] = useState<Record<ModelProvider, boolean>>({ higgsfield: false, magnific: false, vidlab: false, openrouter: false }), [accounts, setAccounts] = useState<Accounts | null>(null), [provider, using] = useState<ModelProvider>('higgsfield'), [wanted, setWanted] = useState<ModelProvider>(), [watched, setWatched] = useState<string[]>([]), [running, setRunning] = useState(0), [notices, setNotices] = useState<Notice[]>([]), [unread, setUnread] = useState(false), [lastProject, setLastProject] = useState(() => localStorage.getItem(LAST) ?? '');
+  const [context, setContext] = useState<{ key: number; x: number; y: number; label: string; items: MenuItem[]; run: (value: string) => void } | null>(null);
   const now = useRef(state); now.current = state;
   const active = state.tabs.find(tab => tab.id === state.active)!;
 
@@ -70,6 +71,9 @@ export function Studio() {
     };
     window.addEventListener('message', listen); return () => window.removeEventListener('message', listen);
   }, [open, drop, notify]);
+  const menu = useCallback<StudioContext['menu']>((event, label, items, run) => { if ((event.target as HTMLElement).closest('input,textarea') || !items.length) return; event.preventDefault(); event.stopPropagation(); setContext({ key: event.timeStamp, x: event.clientX, y: event.clientY, label, items, run }); }, []);
+  const editing = useCallback((spaceId: string) => now.current.tabs.some(tab => tab.place.spaceId === spaceId && (tab.place.view === 'space' || tab.place.view === 'motion')), []);
+  const tabMenu = (event: React.MouseEvent, id: string) => { const rest = now.current.tabs.filter(tab => !isPinned(tab.id) && tab.id !== id); menu(event, 'Aba', [{ label: 'Fechar', value: 'close', icon: 'close' }, { label: 'Fechar as outras', value: 'others', icon: 'tiles', disabled: !rest.length }], value => { if (value === 'close') close(id); else for (const tab of rest) close(tab.id); }); };
   const blank = useCallback(() => { const id = crypto.randomUUID(); change({ active: id, tabs: [...now.current.tabs, { id, place: { view: 'ferramentas' }, back: [] }] }); }, [change]);
 
   // ----------------------------------------------------------------- dados
@@ -121,8 +125,9 @@ export function Studio() {
     const many = (files: StudioFile[], one: string, more: string) => files.length === 1 ? one : `${files.length} ${more}`;
     const withReference = async (file: StudioFile, mode: ComposerMode, only: boolean) => {
       try {
-        const url = await localReference(file, file.projectId), base = loadDraft(file.projectId, mode), references = only ? [url] : [...base.references.filter(item => item !== url), url].slice(0, 8);
-        let model = base.model; const route = routeFor(catalog.current.filter(item => item.kind === base.kind && item.provider === base.provider), model, references.length);
+        const url = await localReference(file, file.projectId), base = loadDraft(file.projectId, mode), film = file.kind === 'video', references = film ? base.references : only ? [url] : [...base.references.filter(item => item !== url), url].slice(0, 8), videos = film ? [...base.videos.filter(item => item !== url), url].slice(0, 10) : base.videos;
+        if (film) return compose(file.projectId, mode, { ...base, kind: 'video', ...(base.kind === 'video' ? {} : { model: DEFAULT_MODELS[mode].video, provider: 'higgsfield' }), videos });
+        let model = base.model; const route = routeFor(catalog.current.filter(item => item.kind === base.kind && item.provider === base.provider), model, references.length, videos.length);
         // SOUL Cinema e parecidos só leem texto. Com referência, troca por um modelo que a aceite.
         if (route?.capabilities?.referenceFields?.length === 0) { model = base.provider === 'higgsfield' ? base.kind === 'image' ? 'xai/grok-imagine-image-2.0' : 'bytedance/seedance-2.5/text-to-video' : modelOn(catalog.current, base.provider, base.kind, undefined, references.length)?.model.id ?? base.model; notify('Troquei o modelo: o anterior não aceita imagem de referência.'); }
         compose(file.projectId, mode, { ...base, model, references });
@@ -138,7 +143,7 @@ export function Studio() {
       trash: files => { const gone: string[] = []; void each(files, async file => { gone.push((await fileAction<{ id: string }>(file, 'trash')).id); }).then(ok => ok && notify(many(files, 'Foi para a Lixeira.', 'arquivos foram para a Lixeira.'), () => void attempt(async () => { for (const id of gone) await studio('/trash/restore', 'POST', { id }); }, 'Restaurado.'))); },
       download: files => files.forEach((file, index) => setTimeout(() => { const anchor = document.createElement('a'); anchor.href = `${file.url}?download`; anchor.download = file.name; anchor.click(); }, index * 350)),
       recreate: (record, projectId) => { const next = draftFrom(record); compose(projectId, next.mode, next.draft); notify('Tudo preenchido como no original. Ajuste e clique em Gerar.'); },
-      reference: (file, mode) => void withReference(file, mode ?? 'imagem', false), animate: file => void withReference(file, 'video', true),
+      reference: (file, mode) => void withReference(file, file.kind === 'video' ? mode === 'cinema' ? 'cinema' : 'video' : mode ?? 'imagem', false), animate: file => void withReference(file, 'video', true),
       space: (file, spaceId) => void (async () => {
         try {
           const document = await api<Project>(`/projects/${spaceId}`), page = pageList(document).find(item => item.id === lastPage(spaceId))?.id ?? pageList(document)[0].id, here = nodesOnPage(document, page), base = newNode(file.kind === 'video' ? 'video' : 'reference', 120, 120);
@@ -160,7 +165,7 @@ export function Studio() {
   };
   useEffect(() => { const press = (event: KeyboardEvent) => keys.current(event); window.addEventListener('keydown', press); return () => window.removeEventListener('keydown', press); }, []);
 
-  const value = useMemo<StudioContext | null>(() => data && { data, models, configured, accounts, using, preferences, prefer, revision, reload, draftRevision, open, go, dialog: setDialog, settings: next => { setWanted(next); setSettings('providers'); }, notify, attempt, focus, focusOn, watch, compose, upload, actions }, [data, models, configured, accounts, preferences, prefer, revision, reload, draftRevision, open, go, notify, attempt, focus, watch, compose, upload, actions]);
+  const value = useMemo<StudioContext | null>(() => data && { data, models, configured, accounts, using, preferences, prefer, revision, reload, draftRevision, open, go, dialog: setDialog, settings: next => { setWanted(next); setSettings('providers'); }, notify, attempt, menu, editing, focus, focusOn, watch, compose, upload, actions }, [data, models, configured, accounts, preferences, prefer, revision, reload, draftRevision, open, go, notify, attempt, menu, editing, focus, watch, compose, upload, actions]);
   const label = data ? describe(active.place, data, true).title : '';
   useEffect(() => { document.title = label && active.place.view !== 'inicio' ? `${label} · ${product}` : product; }, [label, active.place.view, product]);
 
@@ -172,12 +177,13 @@ export function Studio() {
     <header className="st-bar"><button className="st-brand" aria-label="Início" onClick={() => open({ view: 'inicio' })}><Logo width={92}/></button>
       <nav className="st-pins" aria-label="Principal">{PINNED.map(item => <IconButton key={item.id} icon={item.icon} label={item.label} active={state.active === item.id} onClick={() => state.active === item.id ? go({ view: item.view }) : change({ ...now.current, active: item.id })}/>)}<IconButton icon="search" label="Buscar (Ctrl K)" onClick={() => setSearching(true)}/></nav>
       <div className="st-nav"><IconButton icon="back" label="Voltar" disabled={!active.back.length} onClick={() => change(backIn(now.current))}/><IconButton icon="refresh" label="Atualizar pastas" onClick={() => void refresh()}/></div>
-      <div className="st-strip-tabs" role="tablist" aria-label="Abas abertas">{opened.map(tab => { const info = describe(tab.place, data, preferences.projectInTabs), on = tab.id === state.active; return <div key={tab.id} className={`st-tab ${on ? 'on' : ''}`}><button role="tab" aria-selected={on} title={describe(tab.place, data, true).title} ref={element => { if (on) element?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }} onClick={() => change({ ...now.current, active: tab.id })} onAuxClick={event => { if (event.button === 1) { event.preventDefault(); close(tab.id); } }}>{info.icon === 'folder' && info.color ? <i className="st-square" style={{ background: info.color }}/> : <span style={{ color: info.color }}><Icon name={info.icon} size={15}/></span>}<span>{info.title}</span></button><button className="st-tab-close" aria-label={`Fechar ${info.title}`} onClick={() => close(tab.id)}><Icon name="close" size={12}/></button></div>; })}<IconButton icon="plus" label="Nova aba (Alt T)" onClick={blank}/></div>
+      <div className="st-strip-tabs" role="tablist" aria-label="Abas abertas">{opened.map(tab => { const info = describe(tab.place, data, preferences.projectInTabs), on = tab.id === state.active; return <div key={tab.id} className={`st-tab ${on ? 'on' : ''}`} onContextMenu={event => tabMenu(event, tab.id)}><button role="tab" aria-selected={on} title={describe(tab.place, data, true).title} ref={element => { if (on) element?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }} onClick={() => change({ ...now.current, active: tab.id })} onAuxClick={event => { if (event.button === 1) { event.preventDefault(); close(tab.id); } }}>{info.icon === 'folder' && info.color ? <i className="st-square" style={{ background: info.color }}/> : <span style={{ color: info.color }}><Icon name={info.icon} size={15}/></span>}<span>{info.title}</span></button><button className="st-tab-close" aria-label={`Fechar ${info.title}`} onClick={() => close(tab.id)}><Icon name="close" size={12}/></button></div>; })}<IconButton icon="plus" label="Nova aba (Alt T)" onClick={blank}/></div>
       <div className="st-bar-end">{running > 0 && <span className="st-running" role="status"><Eye size={24}/>{running}</span>}
         <span className={unread ? 'st-unread' : ''} onClick={() => setUnread(false)}><Menu label="Avisos" className="icon-button" align="end" trigger={<Icon name="bell"/>} items={notices.length ? notices.map(item => ({ label: `${item.failed ? 'Não gerou' : 'Pronto'}: ${item.title}`, value: item.id, icon: item.failed ? 'status-rejected' as const : 'status-approved' as const })) : [{ label: 'Nenhum aviso ainda', value: '', disabled: true }]} onSelect={id => { const item = notices.find(notice => notice.id === id); if (item) open({ view: 'projeto', projectId: item.projectId, section: 'historico' }); }}/></span>
         <AccountsButton accounts={accounts} using={provider} onOpen={() => loadAccounts(true)} onKeys={() => setSettings('providers')} onAssistants={() => setSettings('mcp')}/>
         <Menu label="Menu" className={`icon-button ${!Object.values(configured).some(Boolean) ? 'st-unread' : ''}`} align="end" trigger={<Icon name="settings"/>} items={[{ label: 'Aparência', value: 'appearance', icon: 'sliders' }, { label: 'Chaves de IA', value: 'providers', icon: 'link' }, { label: 'Claude e GPT', value: 'mcp', icon: 'mcp' }, { label: 'Avisos, abas e atalhos', value: 'general', icon: 'bell' }, { label: 'Pasta de trabalho', value: 'folder', icon: 'folder' }, { label: 'Gastos', value: 'costs', icon: 'wallet', separator: true }, { label: `Versão ${data.version}`, value: 'version', disabled: true, separator: true }]} onSelect={item => item === 'costs' ? open({ view: 'gastos' }) : setSettings(item as SettingsTab)}/></div></header>
     <div className="st-pages">{state.tabs.filter(tab => seen.has(tab.id)).map(tab => <div key={tab.id} className={`st-page ${tab.id === state.active ? 'on' : ''}`} inert={tab.id !== state.active}>{body(tab)}</div>)}</div>
+    {context && <ContextMenu key={context.key} at={context} label={context.label} items={context.items} onSelect={context.run} onClose={() => setContext(null)}/>}
     {dialog && <Dialogs dialog={dialog} lastProject={lastProject} onClose={() => setDialog(null)}/>}
     {searching && <Search project={data.projects.find(item => item.id === lastProject)?.id ?? data.projects[0]?.id ?? ''} onClose={() => setSearching(false)}/>}
     <Settings open={settings !== null} onClose={() => { setSettings(null); setWanted(undefined); }} initialTab={settings ?? 'providers'} initialProvider={wanted ?? provider} general={<GeneralSettings/>} folder={<FolderSettings/>}/>

@@ -1,5 +1,5 @@
 import type { Cost } from '../shared/studio.js';
-import type { CatalogModel } from '../shared/modelCatalog.js';
+import type { CatalogModel, VideoLimits } from '../shared/modelCatalog.js';
 import type { GenerationRequest } from './providers.js';
 import { HttpError } from './errors.js';
 
@@ -15,15 +15,21 @@ export function readVidLab(payload: Json): VidLabModel[] {
   return payload.data.map(record).filter(item => typeof item.id === 'string' && (item.kind === 'image' || item.kind === 'video')).map(item => ({ id: String(item.id), name: String(item.name ?? item.id), kind: item.kind as 'image' | 'video', params: record(item.params) }));
 }
 
+/** `videos` recebe vários; alguns modelos só têm `video`, um arquivo. */
+function videoLimits(params: Json): VideoLimits | undefined {
+  if (!params.videos && !params.video) return undefined;
+  const field = record(params.videos ?? params.video), file = record(field.file), seconds = record(file.seconds), types = strings(file.types);
+  return { max: params.videos ? number(field.max) ?? 1 : 1, mb: number(file.mb) ?? 100, ...(types.length ? { types } : {}), ...(number(seconds.min) === undefined ? {} : { minSeconds: number(seconds.min) }), ...(number(seconds.max) === undefined ? {} : { maxSeconds: number(seconds.max) }), ...(number(seconds.total) === undefined ? {} : { totalSeconds: number(seconds.total) }) };
+}
 export function describeVidLab(model: VidLabModel): CatalogModel {
   const { params, kind } = model, values = (key: string) => strings(record(params[key]).values), duration = record(params.duration);
   const required = Object.keys(params).filter(key => record(params[key]).required === true), other = required.filter(key => !['prompt', 'images', 'duration'].includes(key));
   const durations = Array.isArray(duration.values) ? duration.values.map(Number).filter(Number.isFinite) : [], sound = record(params.generate_audio).values, audio = Array.isArray(sound) && sound.length > 1;
-  const supported = !other.length && 'prompt' in params, resolutions = values('resolution');
+  const videos = kind === 'video' ? videoLimits(params) : undefined, supported = !other.length && 'prompt' in params, resolutions = values('resolution');
   return {
     id: model.id, name: model.name, canonicalId: model.name, provider: 'vidlab', kind, supported, ...(supported ? {} : { unavailableReason: 'Este fluxo exige entradas que o editor ainda não oferece.' }),
     capabilities: {
-      requiredInputs: required.includes('images') ? ['images'] : [], referenceFields: params.images ? ['images'] : [], aspectRatios: values('aspect_ratio').filter(value => /^\d{1,2}:\d{1,2}$/.test(value)), resolutions, counts: [1],
+      requiredInputs: required.includes('images') ? ['images'] : [], referenceFields: params.images ? ['images'] : [], ...(videos ? { videoReferences: videos } : {}), aspectRatios: values('aspect_ratio').filter(value => /^\d{1,2}:\d{1,2}$/.test(value)), resolutions, counts: [1],
       ...(kind === 'video' ? { durations, ...(number(duration.min) !== undefined && number(duration.max) !== undefined ? { durationRange: { min: number(duration.min), max: number(duration.max), step: 1 } } : {}), audio } : {}),
       defaults: { ...(resolutions.includes('720p') ? { resolution: '720p' } : {}), ...(audio ? { generateAudio: true } : {}), ...(kind === 'video' && durations.includes(5) || (number(duration.min) ?? 99) <= 5 ? { duration: 5 } : {}) },
     },
@@ -44,14 +50,22 @@ export function buildVidLabInput(model: VidLabModel, input: GenerationRequest) {
     body.duration = seconds;
   }
   if (caps.audio && input.generateAudio !== undefined) body.generate_audio = input.generateAudio;
+  const videos = input.videos ?? [], limits = caps.videoReferences;
+  if (videos.length) {
+    if (!limits) invalid('Este modelo não aceita vídeo de referência.', 'unsupported_references');
+    if (videos.length > limits!.max) invalid(`Este modelo aceita no máximo ${limits!.max} ${limits!.max === 1 ? 'vídeo' : 'vídeos'} de referência.`, 'unsupported_references');
+    if (params.videos) body.videos = videos; else body.video = videos[0];
+    // Sem isto o preço supõe que cada vídeo dura o mesmo que o resultado.
+    if (input.videoSeconds && strings(record(params.extra).keys).includes('video_seconds')) body.extra = { video_seconds: Math.ceil(input.videoSeconds) };
+  }
   const count = input.references.length, max = number(record(params.images).max) ?? 16;
   if (!count) { if (caps.requiredInputs!.length) invalid('Conecte uma referência de imagem para usar este modelo.', 'missing_references'); return { model: model.id, input: body }; }
   if (!params.images) invalid('Este modelo não aceita referências de imagem.', 'unsupported_references');
   if (count <= max) {
     body.images = input.references;
-    const modes = strings(record(params.image_mode).values), mode = count === 1 ? 'first_frame' : 'reference';
+    const modes = strings(record(params.image_mode).values), mode = count === 1 && !videos.length ? 'first_frame' : 'reference';
     if (modes.includes(mode)) body.image_mode = mode;
-  } else if (count === 2 && max === 1 && params.end_image) { body.images = [input.references[0]]; body.end_image = input.references[1]; }
+  } else if (count === 2 && max === 1 && params.end_image && !videos.length) { body.images = [input.references[0]]; body.end_image = input.references[1]; }
   else invalid(`Este modelo aceita no máximo ${max} ${max === 1 ? 'referência' : 'referências'}.`, 'unsupported_references');
   return { model: model.id, input: body };
 }

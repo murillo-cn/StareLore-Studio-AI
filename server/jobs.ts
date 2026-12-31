@@ -7,7 +7,7 @@ import {nodesOnPage,pageOf} from '../shared/pages.js';
 import {JobJournal} from './jobJournal.js';
 import { validateMotionScene } from '../shared/motion.js';
 import { HttpError, transientGenerationError } from './errors.js';
-import { generationSchema, type GenerationRequest, Providers } from './providers.js';
+import { generationSchema, VIDEO_ASSET, type GenerationRequest, type LocalVideo, Providers } from './providers.js';
 import { ProjectStore } from './store.js';
 import type { Library } from './library.js';
 import { fileUrl, type GenerationRecord } from '../shared/studio.js';
@@ -173,6 +173,8 @@ export class GenerationJobs {
       const active=[...this.jobs.values()].find(job=>job.remoteId&&['queued','running'].includes(job.status)&&job.request.projectId===request.projectId&&job.request.nodeId===request.nodeId);
       if(active)return this.public(active);
     }
+    // Confere os vídeos antes de aceitar o pedido; eles só são lidos no envio.
+    for(const video of request.videos??[])if(video.startsWith('/api/'))await this.localVideo(video);
     const originals=request.references;
     request = { ...request, references: await Promise.all(request.references.map(async reference => {
       if (!reference.startsWith('/api/')) return reference;
@@ -196,13 +198,23 @@ export class GenerationJobs {
     const job: GenerationJob = { id: request.requestId ?? randomUUID(), provider: request.provider, kind: request.kind, request, status: 'queued', createdAt: new Date().toISOString(), outputs: [], controller: new AbortController(), lastPoll: 0 };
     if(this.library&&request.projectId&&request.kind!=='motion'){
       const studio=request.studio;
-      await this.library.begin(request.projectId,{id:job.id,createdAt:job.createdAt,kind:request.kind,provider:request.provider,model:request.model,title:studio?.title,prompt:request.prompt,basePrompt:studio?.basePrompt||request.prompt,mode:studio?.mode??'space',choices:studio?.choices??{},aspectRatio:request.aspectRatio,resolution:request.resolution,duration:request.duration,generateAudio:request.generateAudio,count:request.count,references:originals.filter(reference=>!reference.startsWith('data:')),folder:studio?.folder||undefined,spaceId:request.nodeId?request.projectId:undefined,nodeId:request.nodeId});
+      await this.library.begin(request.projectId,{id:job.id,createdAt:job.createdAt,kind:request.kind,provider:request.provider,model:request.model,title:studio?.title,prompt:request.prompt,basePrompt:studio?.basePrompt||request.prompt,mode:studio?.mode??'space',choices:studio?.choices??{},aspectRatio:request.aspectRatio,resolution:request.resolution,duration:request.duration,generateAudio:request.generateAudio,count:request.count,references:originals.filter(reference=>!reference.startsWith('data:')),...(request.videos?.length?{videos:request.videos}:{}),folder:studio?.folder||undefined,spaceId:request.nodeId?request.projectId:undefined,nodeId:request.nodeId});
     }
     await this.journal.save(job);
     this.jobs.set(job.id, job);
     this.trackCost(job,request);
     job.submission = this.run(job).finally(() => { job.submission = undefined;this.schedule(job); });
     return this.public(job);
+  }
+
+  private async localVideo(url: string): Promise<LocalVideo> {
+    if (this.library && url.includes('/files/')) return this.library.video(url);
+    const match = VIDEO_ASSET.exec(url);
+    if (!match) throw new HttpError(400, 'Vídeo de referência inválido.', 'invalid_reference');
+    if (match[1]) await this.projects.get(match[1]);
+    const directory = match[1] ? join(this.projects.projectDirectory(match[1]), 'assets') : this.assetDirectory, path = join(directory, match[2]), info = await lstat(path).catch(() => null);
+    if (!info?.isFile() || info.isSymbolicLink() || (await realpath(path)) !== join(await realpath(directory), match[2])) throw new HttpError(400, 'Vídeo de referência não encontrado.', 'invalid_reference');
+    return { path, size: info.size, mime: path.endsWith('.webm') ? 'video/webm' : path.endsWith('.mov') ? 'video/quicktime' : 'video/mp4' };
   }
 
   private async updateNode(job: GenerationJob) {
@@ -218,7 +230,7 @@ export class GenerationJobs {
       job.status = 'running';
       await this.updateNode(job);
       if(!this.isActive(job))return;
-      const result = await this.providers.submit(job.request, job.controller.signal, job.id);
+      const result = await this.providers.submit(job.request, job.controller.signal, job.id, url => this.localVideo(url));
       // Keep the single in-flight Higgsfield submission long enough to receive its ID.
       // Cancelling tracking must not lose the only way to request a remote cancellation.
       if(this.isCancelled(job)&&job.provider==='higgsfield'){

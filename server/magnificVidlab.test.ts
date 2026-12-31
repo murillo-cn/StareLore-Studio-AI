@@ -119,3 +119,27 @@ test('Trocar de provedor acha o mesmo modelo, ou um equivalente', () => {
   assert.equal(modelOn(magnific, 'magnific', 'video', { ...other, name: 'Só aqui' }, 0)?.same, false);
   assert.equal(modelOn(magnific, 'vidlab', 'video', other, 0), undefined);
 });
+
+test('Vídeo de referência: limites do modelo, preço com a duração e arquivo lido só no envio', async () => {
+  const wan = { id: 'wan-4-preview', name: 'Wan 4 Preview', kind: 'video', params: { prompt: { required: true }, images: { max: 9 }, image_mode: { values: ['first_frame', 'reference'] }, videos: { max: 2, file: { types: ['video/mp4'], mb: 1, seconds: { min: 2, max: 45, total: 45 } } }, extra: { keys: ['video_seconds'] }, duration: { min: 4, max: 45 }, resolution: { values: ['480p'] } } }, single = { ...wan, id: 'um-so', name: 'Um só', params: { ...wan.params, videos: undefined, extra: undefined, video: {} } };
+  const calls: { url: string; init: RequestInit }[] = [], providers = new Providers(new Credentials({ VIDLAB_API_KEY: 'vidlab_sk_teste', MAGNIFIC_API_KEY: 'chave-magnific' }), async (input, init = {}) => { const url = String(input); calls.push({ url, init }); return Response.json(url.endsWith('/models') ? { data: [...catalog.data, wan, single] } : url.endsWith('/uploads') ? { data: { url: 'https://files.vidlab.ai/v.mp4' } } : url.endsWith('/estimate') ? { data: { price_usd: .5 } } : { data: { id: 'g', status: 'queued' } }); });
+  const input = (): { input: Record<string, unknown> } => JSON.parse(String(calls.at(-1)!.init.body)) as { input: Record<string, unknown> };
+  assert.deepEqual(((await providers.models('vidlab', 'video')).models.find(model => model.id === wan.id)!.capabilities as { videoReferences?: object }).videoReferences, { max: 2, mb: 1, types: ['video/mp4'], minSeconds: 2, maxSeconds: 45, totalSeconds: 45 });
+  const root = await mkdtemp(join(tmpdir(), 'video-')), path = join(root, 'a.mp4'); await writeFile(path, 'conteudo');
+  try {
+    const url = '/api/projects/p1/files/Referencias/a.mp4', base = { provider: 'vidlab', model: wan.id, resolution: '480p', videos: [url], videoSeconds: 9.2 }, open = (size: number, mime = 'video/mp4') => async () => ({ path, size, mime });
+    assert.deepEqual(await providers.estimate(take(base)), { usd: .5, estimated: false }); assert.deepEqual(input().input.extra, { video_seconds: 10 }); assert.ok(!String(calls.at(-1)!.init.body).includes('Referencias'), 'preço não mostra o nome do arquivo');
+    await providers.submit(take({ ...base, references: [png] }), signal(), 'id', open(8));
+    assert.deepEqual([input().input.videos, input().input.image_mode], [['https://files.vidlab.ai/v.mp4'], 'reference'], 'com vídeo, a imagem é referência e não primeiro quadro');
+    assert.equal(new Headers(calls.filter(call => call.url.endsWith('/uploads')).at(-1)!.init.headers).get('authorization'), 'Bearer vidlab_sk_teste');
+    await providers.submit(take({ ...base, model: single.id }), signal(), 'id', open(8)); assert.equal(input().input.video, 'https://files.vidlab.ai/v.mp4'); assert.equal(input().input.extra, undefined);
+    const before = calls.filter(call => call.url.endsWith('/generations')).length;
+    await assert.rejects(providers.submit(take({ ...base, videos: [url, url, url] }), signal(), 'id', open(8)), /no máximo 2 vídeos/);
+    await assert.rejects(providers.submit(take(base), signal(), 'id', open(2_000_000)), /até 1 MB/);
+    await assert.rejects(providers.submit(take(base), signal(), 'id', open(8, 'video/webm')), /em MP4/);
+    await assert.rejects(providers.submit(take({ ...base, model: 'kling-3.0', resolution: '720p' }), signal(), 'id', open(8)), /não aceita vídeo/);
+    await assert.rejects(providers.submit(take({ ...base, provider: 'magnific', model: 'kling-30' }), signal(), 'id', open(8)), /não aceita vídeo/);
+    assert.equal(calls.filter(call => call.url.endsWith('/generations')).length, before, 'nada recusado chega a ser cobrado');
+    assert.throws(() => take({ ...base, videos: ['/etc/passwd'] })); assert.throws(() => take({ ...base, videos: ['/api/projects/p1/files/../../segredo.mp4'] }));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
