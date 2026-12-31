@@ -78,6 +78,15 @@ Quem já usava a pasta `StareLore Studio` continua nela.
 | Space | Canvas de blocos conectados. Um projeto pode ter vários. Botão direito, duplo clique ou `N` adiciona um bloco onde está o ponteiro; puxar o fio de um bloco e soltar no vazio adiciona já ligado |
 | Motion | Texto e gráficos animados |
 
+### Dentro do Space
+
+- **Páginas:** o botão embaixo, no centro, mostra a página aberta. Clique para criar, renomear (duplo clique), arrastar para ordenar, duplicar ou excluir. Cada página tem os seus blocos.
+- **Selecionar vários:** arraste no fundo. `Shift+clique` soma ou tira, `Ctrl+A` pega a página inteira. Arrastar um leva todos.
+- **Barra da seleção:** gerar, ligar, agrupar, organizar (grade, mosaico, fluxo, coluna, linha), alinhar, baixar, duplicar e mover para outra página. O botão direito num bloco selecionado abre as mesmas opções.
+- **Grupos:** `Ctrl+G` agrupa, `Ctrl+Shift+G` desfaz. Arraste a moldura para mover tudo, dê duplo clique no nome para trocar, solte um bloco dentro para ele entrar.
+- **Andar pelo canvas:** rolagem, `Espaço` + arrastar ou botão do meio. `Ctrl` + rolagem dá zoom.
+- **Gerar vários** mostra o preço de cada um e o total. Só gasta depois do seu ok, quatro por vez.
+
 - O botão **Gerar** mostra o preço antes. `Ctrl+Enter` também gera.
 - **Nome da cena:** o mesmo nome vira v01, v02, v03. Ex.: `S03 Carro na chuva`.
 - **Recriar** preenche prompt, modelo e referências do original. Só gasta quando você clica em Gerar.

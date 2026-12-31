@@ -14,6 +14,7 @@ const nodeSchema = z.object({
   prompt: z.string().max(20000), model: z.string().max(200), provider: z.enum(PROVIDER_IDS), aspectRatio: z.string().max(20), resolution: z.string().max(20), count: z.number().int().min(1).max(4), duration: z.number().finite().min(1).max(MAX_VIDEO_SECONDS).optional(), generateAudio: z.boolean().optional(),
   status: z.enum(['none', 'review', 'progress', 'approved', 'rejected']), generatedFrom: identifier.optional(), media: z.string().max(12_000_000).optional(), artwork: z.enum(['brand', 'orb', 'poster', 'type', 'motion']).optional(),
   outputs: z.array(z.string().max(12_000_000)).max(4).optional(), generationStatus: z.enum(['idle', 'running', 'complete', 'error']).optional(), error: z.string().max(1000).optional(),
+  page: identifier.optional(), group: identifier.optional(),
 });
 const motionSchema = z.unknown().transform((value, context) => {
   try { return validateMotionScene(value); } catch (error) { context.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Cena inválida.' }); return z.NEVER; }
@@ -21,8 +22,10 @@ const motionSchema = z.unknown().transform((value, context) => {
 export const projectSchema = z.object({
   id: identifier,
   name: z.string().trim().min(1).max(200),
-  nodes: z.array(nodeSchema).max(1000).default([]),
-  edges: z.array(z.object({ id: identifier, source: identifier, target: identifier })).max(4000).default([]),
+  nodes: z.array(nodeSchema).max(3000).default([]),
+  edges: z.array(z.object({ id: identifier, source: identifier, target: identifier })).max(12000).default([]),
+  pages: z.array(z.object({ id: identifier, name: z.string().trim().min(1).max(80) })).max(200).optional(),
+  groups: z.array(z.object({ id: identifier, title: z.string().max(120) })).max(1000).optional(),
   motion: motionSchema,
   revision: z.number().int().min(0).optional(),
   updatedAt: z.string().optional(),
@@ -30,6 +33,7 @@ export const projectSchema = z.object({
   const nodeIds = new Set(project.nodes.map(node => node.id));
   const edgeIds = new Set(project.edges.map(edge => edge.id));
   if (nodeIds.size !== project.nodes.length || edgeIds.size !== project.edges.length) context.addIssue({ code: 'custom', message: 'IDs do canvas precisam ser únicos.' });
+  for (const list of [project.pages, project.groups]) if (list && new Set(list.map(item => item.id)).size !== list.length) context.addIssue({ code: 'custom', message: 'IDs de páginas e grupos precisam ser únicos.' });
   if (project.edges.some(edge => !nodeIds.has(edge.source) || !nodeIds.has(edge.target) || edge.source === edge.target)) context.addIssue({ code: 'custom', message: 'Conexões precisam de dois nós existentes e diferentes.' });
 });
 export type ProjectDocument = z.infer<typeof projectSchema>;

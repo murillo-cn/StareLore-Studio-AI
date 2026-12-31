@@ -13,7 +13,7 @@ try {
   process.chdir(raiz);
   // Conferências independentes rodam juntas; a de tela precisa do build pronto.
   const rodar = tarefa => new Promise((certo, falha) => { const windows = process.platform === 'win32', filho = windows ? spawn(`npm run ${tarefa}`, { stdio: 'inherit', shell: true }) : spawn('npm', ['run', tarefa], { stdio: 'inherit' }); filho.on('error', falha); filho.on('close', codigo => codigo === 0 ? certo() : falha(new Error(`npm run ${tarefa} falhou.`))); });
-  const falhou = (await Promise.allSettled([rodar('lint'), rodar('test'), rodar('build').then(() => rodar('test:estudio'))])).find(item => item.status === 'rejected'); if (falhou) throw falhou.reason;
+  const falhou = (await Promise.allSettled([rodar('lint'), rodar('test'), rodar('build').then(async () => { const telas = (await Promise.allSettled([rodar('test:estudio'), rodar('test:space')])).find(item => item.status === 'rejected'); if (telas) throw telas.reason; })])).find(item => item.status === 'rejected'); if (falhou) throw falhou.reason;
   console.log(`Backup da ${atual}: ${guardarVersao()}`);
   for (const arquivo of ['package.json', 'package-lock.json', 'desktop/package.json', 'desktop/package-lock.json']) { const dados = JSON.parse(readFileSync(arquivo, 'utf8')); dados.version = nova; if (dados.packages) dados.packages[''].version = nova; writeFileSync(arquivo, `${JSON.stringify(dados, null, 2)}\n`); }
   const registro = readFileSync('CHANGELOG.md', 'utf8'), inicio = registro.indexOf('\n## '), entrada = `\n## ${nova} (${new Date().toISOString().slice(0, 10)})\n\n- ${mudou}\n`;

@@ -9,7 +9,7 @@ import { AspectRatioSelect } from '../../components/AspectRatioSelect';
 import { AudioToggle } from '../../components/AudioToggle';
 import { ModelLogo } from '../../components/ModelLogo';
 import { Artwork } from './Artwork';
-import { statusLabels } from './NodeCard';
+import { statusLabels } from './status';
 
 export function Inspector({ node, references, onClose, onChange, onModel, onGenerate, onCancel }: { node: CanvasNode; references: CanvasNode[]; onClose: () => void; onChange: (patch: Partial<CanvasNode>) => void; onModel: () => void; onGenerate: () => void; onCancel: () => void }) {
   const model = useCatalogModel(node);

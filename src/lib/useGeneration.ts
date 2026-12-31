@@ -16,6 +16,8 @@ type Attempt = {
   submission?: Promise<Job>;
 };
 const generationSnapshot = (node: CanvasNode) => JSON.stringify([node.generationStatus, node.error, node.media, node.outputs]);
+/** Mídias ligadas na entrada do bloco, de qualquer página, que um provedor aceita como referência. */
+export const referencesOf = (project: Project, id: string) => project.edges.filter(edge => edge.target === id).map(edge => project.nodes.find(item => item.id === edge.source)?.media).filter((media): media is string => !!media && (/^\/api\/projects\/[a-zA-Z0-9_-]+\/files\/.+\.(png|jpe?g|webp)$/i.test(media) || /^(https:|data:image\/(png|jpeg|webp);base64,|\/api\/(?:space\/)?(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/)/.test(media)));
 const terminal = (job?: Job) => job && ['error', 'failed', 'cancelled'].includes(job.status);
 
 export function useGeneration(project: Project, beforeStart: () => Promise<void>, onComplete: () => Promise<void>, notify: (message: string) => void) {
@@ -135,7 +137,7 @@ export function useGeneration(project: Project, beforeStart: () => Promise<void>
       if (!savedNode) { finish(attempt); return; }
       attempt.baseline = generationSnapshot(savedNode);
       attempt.phase = 'submitting';
-      const references = latest.edges.filter(edge => edge.target === node.id).map(edge => latest.nodes.find(item => item.id === edge.source)?.media).filter((media): media is string => !!media && (/^\/api\/projects\/[a-zA-Z0-9_-]+\/files\/.+\.(png|jpe?g|webp)$/i.test(media) || /^(https:|data:image\/(png|jpeg|webp);base64,|\/api\/(?:space\/)?(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/)/.test(media)));
+      const references = referencesOf(latest, node.id);
       const requestId = crypto.randomUUID();
       // Retain the id before submission so an interrupted response cannot cause a duplicate charge.
       attempt.job = { id: requestId, status: 'queued', projectId: attempt.projectId, nodeId: node.id };

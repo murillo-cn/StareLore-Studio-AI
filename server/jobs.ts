@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/pr
 import { dirname, join } from 'node:path';
 import type {CanvasNode,Project} from '../shared/project.js';
 import {placeCanvasNode} from '../shared/canvasLayout.js';
+import {nodesOnPage,pageOf} from '../shared/pages.js';
 import {JobJournal} from './jobJournal.js';
 import { validateMotionScene } from '../shared/motion.js';
 import { HttpError, transientGenerationError } from './errors.js';
@@ -49,7 +50,9 @@ function withOutputs(project:Project,sourceId:string,outputs:string[],request:Ge
   const suffix=` · ${index+1}`;
   const title=`${(source?.title??(request.kind==='video'?'Video':'Image')).slice(0,200-suffix.length)}${suffix}`;
   const candidate:CanvasNode={id,kind:request.kind==='video'?'video':'image',title,generatedFrom:sourceId,media,x:0,y:0,width:285,prompt:request.prompt,provider:request.provider,model:request.model,aspectRatio:request.aspectRatio,resolution:request.resolution,count:1,status:'none',generationStatus:'complete'};
-  nodes.push(placeCanvasNode(candidate,nodes,sourceId));
+  // O resultado nasce na página e no grupo de quem gerou, e só desvia do que está nela.
+  const page=source&&project.pages?.length?pageOf(project,source):undefined;
+  nodes.push(placeCanvasNode({...candidate,...(page?{page}:{}),...(source?.group?{group:source.group}:{})},page?nodesOnPage({...project,nodes},page):nodes,sourceId));
   if(source)edges.push({id:`edge-${resultKey}-${index}`,source:sourceId,target:id});
  }
  return{...project,nodes,edges};

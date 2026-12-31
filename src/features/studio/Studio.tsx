@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Accounts, GenerationRecord, StudioFile, StudioOverview } from '../../../shared/studio';
 import { PROVIDER_IDS, modelOn, type CatalogModel, type ModelProvider } from '../../../shared/modelCatalog';
+import { nodesOnPage, onPage, pageList } from '../../../shared/pages';
+import { lastPage } from '../../lib/spacePage';
 import type { Project } from '../../../shared/project';
 import { api } from '../../lib/api';
 import { loadModelCatalog, type ProviderSettings } from '../../lib/modelCatalog';
@@ -139,9 +141,9 @@ export function Studio() {
       reference: (file, mode) => void withReference(file, mode ?? 'imagem', false), animate: file => void withReference(file, 'video', true),
       space: (file, spaceId) => void (async () => {
         try {
-          const document = await api<Project>(`/projects/${spaceId}`), base = newNode(file.kind === 'video' ? 'video' : 'reference', 120, 120);
-          const node = placeNode({ ...base, title: (file.generation?.title ?? file.name).slice(0, 200), media: file.url, prompt: file.generation?.basePrompt ?? '', ...(file.generation ? { model: file.generation.model, provider: file.generation.provider } : {}) }, document.nodes, document.nodes.at(-1)?.id);
-          await api(`/projects/${spaceId}`, { method: 'PUT', body: JSON.stringify({ project: { ...document, nodes: [...document.nodes, node] }, expectedRevision: document.revision }) }); await reload(); notify('Enviado ao Space.');
+          const document = await api<Project>(`/projects/${spaceId}`), page = pageList(document).find(item => item.id === lastPage(spaceId))?.id ?? pageList(document)[0].id, here = nodesOnPage(document, page), base = newNode(file.kind === 'video' ? 'video' : 'reference', 120, 120);
+          const node = placeNode({ ...base, title: (file.generation?.title ?? file.name).slice(0, 200), media: file.url, prompt: file.generation?.basePrompt ?? '', ...(file.generation ? { model: file.generation.model, provider: file.generation.provider } : {}) }, here, here.at(-1)?.id);
+          await api(`/projects/${spaceId}`, { method: 'PUT', body: JSON.stringify({ project: { ...document, nodes: [...document.nodes, onPage(document, node, page)] }, expectedRevision: document.revision }) }); await reload(); notify('Enviado ao Space.');
         } catch (cause) { notify(message(cause)); }
       })(),
     };

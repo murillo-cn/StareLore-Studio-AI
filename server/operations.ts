@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HttpError } from './errors.js';
+import { pageOf } from '../shared/pages.js';
 import { identifier, projectSchema, type ProjectDocument } from './store.js';
 
 const patch = z.record(z.string(), z.unknown());
@@ -10,6 +11,8 @@ export const operationSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('node.remove'), id: identifier }),
   z.object({ op: z.literal('edge.connect'), id: identifier.optional(), source: identifier, target: identifier }),
   z.object({ op: z.literal('edge.remove'), id: identifier }),
+  z.object({ op: z.literal('pages.replace'), pages: projectSchema.shape.pages.unwrap() }),
+  z.object({ op: z.literal('groups.replace'), groups: projectSchema.shape.groups.unwrap() }),
   z.object({ op: z.literal('scene.replace'), scene: z.unknown() }),
   z.object({ op: z.literal('layer.upsert'), layer: patch }),
   z.object({ op: z.literal('layer.patch'), id: identifier, patch }),
@@ -31,6 +34,8 @@ export function applyOperations(project: ProjectDocument, operations: z.infer<ty
     if (operation.op === 'node.remove') { document.nodes = document.nodes.filter(node => node.id !== operation.id); document.edges = document.edges.filter(edge => edge.source !== operation.id && edge.target !== operation.id); }
     if (operation.op === 'edge.connect') document.edges.push({ id: operation.id ?? crypto.randomUUID(), source: operation.source, target: operation.target });
     if (operation.op === 'edge.remove') document.edges = document.edges.filter(edge => edge.id !== operation.id);
+    if (operation.op === 'pages.replace') { document.nodes = document.nodes.map(node => ({ ...node, page: pageOf(document, node) })); document.pages = operation.pages; }
+    if (operation.op === 'groups.replace') document.groups = operation.groups;
     if (operation.op === 'scene.replace') document.motion = operation.scene as ProjectDocument['motion'];
     if (operation.op === 'layer.upsert') {
       const layer = operation.layer as unknown as ProjectDocument['motion']['layers'][number];

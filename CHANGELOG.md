@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.9.0 (2026-12-31)
+
+- Space com páginas para organizar por episódio, etapa ou cliente. Selecione vários blocos arrastando no fundo, mova todos juntos, agrupe com Ctrl+G, organize, alinhe, duplique e mande para outra página. Gerar vários mostra o preço total antes.
+
 ## 1.8.1 (2026-12-31)
 
 - O app espera quando o antivírus ou o Google Drive está usando um arquivo, em vez de falhar ao salvar; favoritos, status e tags não se perdem mais nessa hora

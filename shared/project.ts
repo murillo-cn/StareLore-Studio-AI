@@ -7,9 +7,13 @@ export interface CanvasNode {
   prompt: string; model: string; provider: ModelProvider; aspectRatio: string; resolution: string;
   duration?: number; generateAudio?: boolean; count: number; status: ReviewStatus; generatedFrom?: string; media?: string; artwork?: 'brand' | 'orb' | 'poster' | 'type' | 'motion';
   generationCancelling?: boolean; outputs?: string[]; generationStatus?: 'idle' | 'running' | 'complete' | 'error'; error?: string;
+  /** Página do Space; sem ela, a primeira. */
+  page?: string; group?: string;
 }
+export interface SpacePage { id: string; name: string; }
+export interface SpaceGroup { id: string; title: string; }
 export interface CanvasEdge { id: string; source: string; target: string; }
 export interface Project {
   id: string; name: string; revision?: number; updatedAt?: string;
-  nodes: CanvasNode[]; edges: CanvasEdge[]; motion: MotionScene;
+  nodes: CanvasNode[]; edges: CanvasEdge[]; pages?: SpacePage[]; groups?: SpaceGroup[]; motion: MotionScene;
 }

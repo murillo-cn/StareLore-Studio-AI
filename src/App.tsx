@@ -5,8 +5,13 @@ import {GuidedTourMode} from './components/guided-tour-context';
 import {emptyTourExamples, isTourGenerator, prepareTourExamples, type TourExamples} from './components/tourExamples';
 import { useI18n } from './lib/i18n';
 import { LanguageSelector } from './components/LanguageSelector';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import type { CanvasNode, NodeKind } from '../shared/project';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CanvasNode, NodeKind, Project, ReviewStatus, SpacePage } from '../shared/project';
+import { duplicateNodes, FIRST_PAGE, groupNodes, moveToPage, nodesOnPage, onPage, pageOf, removeNodes, removePage, setPages, ungroupNodes } from '../shared/pages';
+import { align, arrange, freeShift, moveUnits, readingOrder, withFrames, type Align, type Arrange, type Box } from './features/canvas/arrange';
+import { RunDialog } from './features/canvas/RunDialog';
+import type { PageActions } from './features/canvas/PagesPanel';
+import { lastPage, rememberPage } from './lib/spacePage';
 import { Icon } from './components/Icon';
 import { IconButton, Menu, Modal, Tooltip } from './components/ui';
 import { ReferencePicker } from './components/ReferencePicker';
@@ -37,6 +42,8 @@ type Mode = 'canvas' | 'motion' | 'library';
 const modeFromPath = (): Mode => location.pathname === '/motion' ? 'motion' : location.pathname === '/library' ? 'library' : 'canvas';
 /** O Estúdio abre Space e Motion dentro de abas; ali quem navega é ele. */
 const embedded = window.parent !== window;
+/** O servidor aceita oito gerações ao mesmo tempo: o lote usa quatro e deixa lugar para o resto. */
+const AT_ONCE = 4, MAX_NODES = 3000, MAX_PAGES = 200;
 export default function App() {
     const { t } = useI18n();
     const { project, update, connection, saveState, saveError, loadError, flush, sync, undo, redo, canUndo, canRedo } = useProject();
@@ -53,7 +60,11 @@ export default function App() {
     const [referenceNode, setReferenceNode] = useState<string | null>(null);
     const [assistantOpen, setAssistantOpen] = useState(false);
     const [mode, setMode] = useState<Mode>(modeFromPath);
-    const [selected, setSelected] = useState<string | null>(decodeURIComponent(location.hash.slice(1)) || 'generator');
+    const [linked] = useState(() => decodeURIComponent(location.hash.slice(1)));
+    const [picked, setPicked] = useState<string[]>([linked || 'generator']);
+    const setSelected = useCallback((id: string | null) => setPicked(id ? [id] : []), []);
+    const [chosenPage, setChosenPage] = useState<string | null>(null);
+    const [running, setRunning] = useState<string[]>([]);
     const [inspected, setInspected] = useState<string | null>(null);
     const [modelNode, setModelNode] = useState<string | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -95,7 +106,20 @@ export default function App() {
         return; const timer = setTimeout(() => setToast(''), 5000); return () => clearTimeout(timer); }, [toast]);
     const patch = useCallback((id: string, change: Partial<CanvasNode>) => update(p => ({ ...p, nodes: p.nodes.map(n => n.id === id ? { ...n, ...change } : n) })), [update]);
     const { generate, cancel, states } = useGeneration(project, flush, sync, setToast);
+    // Página aberta: a escolhida, a do bloco que veio no link, ou onde a pessoa parou da última vez.
+    const pages: SpacePage[] = project.pages?.length ? project.pages : [{ ...FIRST_PAGE, name: t(FIRST_PAGE.name) }];
+    const remembered = useMemo(() => lastPage(project.id), [project.id]);
+    const linkedNode = chosenPage ? undefined : project.nodes.find(node => node.id === linked);
+    const wantedPage = chosenPage ?? (linkedNode ? pageOf(project, linkedNode) : remembered);
+    const pageId = (pages.find(page => page.id === wantedPage) ?? pages[0]).id;
+    const pageNodes = useMemo(() => nodesOnPage(project, pageId), [project, pageId]);
+    const here = (nodes: Project) => nodesOnPage(nodes, pageId);
+    const openPage = (id: string) => { if (id === pageId) return; setChosenPage(id); rememberPage(project.id, id); setPicked([]); setInspected(null); };
     const visibleProject = { ...project, nodes: [...project.nodes.map(n => ({ ...n, ...states[n.id] })), ...(tourOpen ? tourExamples.nodes : [])], edges: [...project.edges, ...(tourOpen ? tourExamples.edges : [])] };
+    const onScreen = new Set([...pageNodes.map(node => node.id), ...(tourOpen ? tourExamples.nodes.map(node => node.id) : [])]);
+    const pageView: Project = { ...visibleProject, nodes: visibleProject.nodes.filter(node => onScreen.has(node.id)), edges: visibleProject.edges.filter(edge => onScreen.has(edge.source) && onScreen.has(edge.target)) };
+    const selection = picked.filter(id => onScreen.has(id)), selected = selection.length === 1 ? selection[0] : null;
+    const counts = useMemo(() => { const total = new Map<string, number>(); for (const node of project.nodes) { const id = pageOf(project, node); total.set(id, (total.get(id) ?? 0) + 1); } return total; }, [project]);
     const createNode = (kind: NodeKind) => { const node = newNode(kind, 0, 0); const model = kind === 'image' || kind === 'video' ? defaultModels[kind] : undefined; return model ? { ...node, ...modelSettings(model, node), model: model.id, provider: model.provider } : node; };
     const chooseModel = (model: string, provider: ModelProvider, entry?: CatalogModel) => {
         const node = project.nodes.find(item => item.id === modelNode);
@@ -106,7 +130,7 @@ export default function App() {
             const base = newNode(nextKind, 0, 0);
             const created = { ...base, ...(entry ? modelSettings(entry, base) : {}), model, provider, prompt: node.prompt };
             const acceptsImageReference = entry?.capabilities?.referenceFields === undefined || entry.capabilities.referenceFields.length > 0;
-            update(p => ({ ...p, nodes: [...p.nodes, placeNode(created, p.nodes, node.id)], edges: acceptsImageReference && node.media && (node.kind === 'image' || node.kind === 'reference') ? [...p.edges, { id: crypto.randomUUID(), source: node.id, target: created.id }] : p.edges }));
+            update(p => ({ ...p, nodes: [...p.nodes, onPage(p, placeNode(created, here(p), node.id), pageId)], edges: acceptsImageReference && node.media && (node.kind === 'image' || node.kind === 'reference') ? [...p.edges, { id: crypto.randomUUID(), source: node.id, target: created.id }] : p.edges }));
             setSelected(created.id); setInspected(created.id);
         } else {
             if ((states[node.id]?.generationStatus ?? node.generationStatus) === 'running') return;
@@ -132,12 +156,12 @@ export default function App() {
             await generate(node);
         } catch (error) { setToast(error instanceof Error ? error.message : t('Não foi possível carregar os modelos.')); }
     };
-    const add = (kind: NodeKind, point?: CanvasImportPoint, from?: { nodeId: string; direction: 'in' | 'out' }) => { const draft = createNode(kind), left = !from ? 0 : from.direction === 'out' ? 23 : -draft.width - 23, node = point ? placeImportedNodes([draft], project.nodes, { x: point.x + left + draft.width / 2, y: point.y - (from ? 125 : 0) + nodeHeight(draft) / 2 }, null, nodeHeight)[0] : placeNode(draft, project.nodes, selected); update(p => ({ ...p, nodes: [...p.nodes, node], edges: from && p.nodes.some(item => item.id === from.nodeId) ? [...p.edges, { id: crypto.randomUUID(), source: from.direction === 'out' ? from.nodeId : node.id, target: from.direction === 'out' ? node.id : from.nodeId }] : p.edges })); setSelected(node.id); if (kind === 'motion')
+    const add = (kind: NodeKind, point?: CanvasImportPoint, from?: { nodeId: string; direction: 'in' | 'out' }) => { const draft = createNode(kind), left = !from ? 0 : from.direction === 'out' ? 23 : -draft.width - 23, node = point ? placeImportedNodes([draft], pageNodes, { x: point.x + left + draft.width / 2, y: point.y - (from ? 125 : 0) + nodeHeight(draft) / 2 }, null, nodeHeight)[0] : placeNode(draft, pageNodes, selected); update(p => ({ ...p, nodes: [...p.nodes, onPage(p, node, pageId)], edges: from && p.nodes.some(item => item.id === from.nodeId) ? [...p.edges, { id: crypto.randomUUID(), source: from.direction === 'out' ? from.nodeId : node.id, target: from.direction === 'out' ? node.id : from.nodeId }] : p.edges })); setSelected(node.id); if (kind === 'motion')
         navigate('motion');
     else
         setInspected(node.id); };
     const action = (id: string, action: string) => { const node = project.nodes.find(n => n.id === id); if (!node)
-        return; if (action === 'cancel') { void cancel(node); return; } if (action === 'references') {
+        return; if (action.startsWith('page:') || action === 'ungroup') { many(action, [id]); return; } if (action === 'cancel') { void cancel(node); return; } if (action === 'references') {
         setSelected(id);
         setReferenceNode(id);
         return;
@@ -152,8 +176,8 @@ export default function App() {
         void navigator.clipboard.writeText(value).then(() => setToast(t("Copiado."))).catch(() => setToast(t("Não foi possível copiar.")));
         return;
     } if (action === 'variation') {
-        const variation = placeNode({ ...createNode('image'), prompt: node.prompt, title: t('{title} · variação', { title: node.title }) }, project.nodes, id);
-        update(p => ({ ...p, nodes: [...p.nodes, variation], edges: [...p.edges, { id: crypto.randomUUID(), source: id, target: variation.id }] }));
+        const variation = placeNode({ ...createNode('image'), prompt: node.prompt, title: t('{title} · variação', { title: node.title }) }, pageNodes, id);
+        update(p => ({ ...p, nodes: [...p.nodes, onPage(p, variation, pageId)], edges: [...p.edges, { id: crypto.randomUUID(), source: id, target: variation.id }] }));
         setSelected(variation.id);
         setInspected(variation.id);
         return;
@@ -172,12 +196,12 @@ export default function App() {
             void startGeneration(node);
         return;
     } if (action === 'duplicate') {
-        const clone = placeNode({ ...structuredClone(node), id: crypto.randomUUID(), title: t('{title} · cópia', { title: node.title }), generationStatus: 'idle' as const }, project.nodes, id);
+        const clone = placeNode({ ...structuredClone(node), id: crypto.randomUUID(), title: t('{title} · cópia', { title: node.title }), generationStatus: 'idle' as const, group: undefined }, pageNodes, id);
         update(p => ({ ...p, nodes: [...p.nodes, clone] }));
         setSelected(clone.id);
         return;
     } if (action === 'delete') {
-        update(p => ({ ...p, nodes: p.nodes.filter(n => n.id !== id), edges: p.edges.filter(e => e.source !== id && e.target !== id) }));
+        update(p => removeNodes(p, new Set([id])));
         setSelected(null);
         setInspected(null);
         return;
@@ -195,22 +219,74 @@ export default function App() {
             setToast(t("Nó salvo como JSON. Estudos visuais são exemplos editáveis."));
         }
     } };
+    /** Ações sobre vários blocos. Cada uma é um passo só no Desfazer. */
+    const many = (action: string, ids: string[] = selection) => {
+        const set = new Set(ids), nodes = pageNodes.filter(node => set.has(node.id)); if (!nodes.length) return;
+        const boxOf = (node: CanvasNode): Box & { group?: string } => ({ id: node.id, group: node.group, x: node.x, y: node.y, width: node.width, height: nodeHeight(node) }), boxes = nodes.map(boxOf);
+        const place = (positions: Map<string, { x: number; y: number }>) => update(p => ({ ...p, nodes: p.nodes.map(node => { const to = positions.get(node.id); return to ? { ...node, x: Math.round(to.x), y: Math.round(to.y) } : node; }) }));
+        const [name, value] = [action.split(':')[0], action.slice(action.indexOf(':') + 1)];
+        if (name === 'delete') { update(p => removeNodes(p, set)); setPicked([]); setInspected(null); setToast(t('{count} blocos excluídos. Ctrl Z desfaz.', { count: nodes.length })); }
+        else if (name === 'group') { const numbers = (project.groups ?? []).map(group => Number(/(\d+)$/.exec(group.title)?.[1] ?? 0)), group = { id: crypto.randomUUID(), title: `${t('Grupo')} ${Math.max(0, ...numbers) + 1}` }; update(p => groupNodes(p, set, group)); }
+        else if (name === 'ungroup') update(p => ungroupNodes(p, set));
+        else if (name === 'status') update(p => ({ ...p, nodes: p.nodes.map(node => set.has(node.id) ? { ...node, status: value as ReviewStatus } : node) }));
+        else if (name === 'arrange') place(moveUnits(boxes, (units, unitOf) => arrange(units, value as Arrange, project.edges.flatMap(edge => { const source = unitOf(edge.source), target = unitOf(edge.target); return source && target ? [{ source, target }] : []; }))));
+        else if (name === 'align') place(moveUnits(boxes, units => align(units, value as Align)));
+        else if (name === 'connect') {
+            // Cada bloco alimenta o próximo que aceita entrada: várias referências seguidas vão todas para o mesmo gerador.
+            const order = readingOrder(boxes).map(box => nodes.find(node => node.id === box.id)!), links = order.flatMap((source, index) => { const target = order.slice(index + 1).find(node => node.kind !== 'reference'); return target && !project.edges.some(edge => edge.source === source.id && edge.target === target.id || edge.source === target.id && edge.target === source.id) ? [{ id: crypto.randomUUID(), source: source.id, target: target.id }] : []; });
+            if (links.length) update(p => ({ ...p, edges: [...p.edges, ...links] })); else setToast(t('Não há o que ligar nesta seleção.'));
+        } else if (name === 'gather') {
+            const last = [...boxes].sort((a, b) => b.x + b.width - a.x - a.width)[0], node = placeNode(createNode(value as NodeKind), pageNodes, last.id);
+            update(p => ({ ...p, nodes: [...p.nodes, onPage(p, node, pageId)], edges: [...p.edges, ...nodes.map(source => ({ id: crypto.randomUUID(), source: source.id, target: node.id }))] })); setSelected(node.id); setInspected(node.id);
+        } else if (name === 'duplicate') {
+            if (project.nodes.length + nodes.length > MAX_NODES) { setToast(t('Este Space chegou ao limite de blocos.')); return; }
+            const result = duplicateNodes(project, set, { title: title => t('{title} · cópia', { title }), shift: freeShift(withFrames(boxes), withFrames(pageNodes.map(boxOf))) });
+            update(p => ({ ...p, nodes: [...p.nodes, ...result.project.nodes.slice(project.nodes.length)], edges: [...p.edges, ...result.project.edges.slice(project.edges.length)], ...(result.project.groups ? { groups: [...p.groups ?? [], ...result.project.groups.slice(project.groups?.length ?? 0)] } : {}) })); setPicked(result.created);
+        } else if (name === 'page') {
+            const fresh = value === 'new'; if (fresh && pages.length >= MAX_PAGES) return;
+            const target = fresh ? newPage() : pages.find(page => page.id === value); if (!target) return;
+            const shift = freeShift(withFrames(boxes), fresh ? [] : withFrames(nodesOnPage(project, target.id).map(boxOf)));
+            update(p => moveToPage(setPages(p, fresh ? [...pages, target] : pages), set, target.id, shift)); setPicked([]); setInspected(null); setToast(t('{count} foram para {page}.', { count: nodes.length, page: target.name }));
+        } else if (name === 'download') {
+            const files = nodes.filter(node => node.media); if (!files.length) { setToast(t('Nenhum bloco da seleção tem arquivo para baixar.')); return; }
+            files.forEach((node, index) => setTimeout(() => { const anchor = document.createElement('a'); anchor.href = node.media!; anchor.download = node.title; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; anchor.click(); }, index * 350));
+        } else if (name === 'run') setRunning(nodes.filter(canRun).map(node => node.id));
+    };
+    const canRun = (node: CanvasNode) => (node.kind === 'image' || node.kind === 'video') && !node.generatedFrom && !!node.prompt.trim() && (states[node.id]?.generationStatus ?? node.generationStatus) !== 'running';
+    const runMany = async (nodes: CanvasNode[]) => { setRunning([]); if (nodes.length > AT_ONCE) setToast(t('Gerando quatro por vez. Deixe este Space aberto até o fim.')); const queue = [...nodes]; await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let node = queue.shift(); node; node = queue.shift()) await startGeneration(node); })); };
+    const newPage = (): SpacePage => { let number = pages.length + 1; while (pages.some(page => page.name === t('Página {number}', { number }))) number++; return { id: crypto.randomUUID(), name: t('Página {number}', { number }) }; };
+    const pageActions: PageActions = {
+        open: openPage,
+        create: () => { const page = newPage(); if (pages.length >= MAX_PAGES) { setToast(t('Este Space chegou ao limite de páginas.')); return pageId; } update(p => setPages(p, [...pages, page])); openPage(page.id); return page.id; },
+        rename: (id, name) => update(p => setPages(p, pages.map(page => page.id === id ? { ...page, name } : page))),
+        reorder: list => update(p => setPages(p, list)),
+        duplicate: id => {
+            const source = pages.find(page => page.id === id)!, nodes = nodesOnPage(project, id); if (pages.length >= MAX_PAGES || project.nodes.length + nodes.length > MAX_NODES) { setToast(t('Este Space chegou ao limite de blocos.')); return; }
+            const page = { id: crypto.randomUUID() as string, name: t('{title} · cópia', { title: source.name }).slice(0, 80) }, list = [...pages]; list.splice(pages.indexOf(source) + 1, 0, page);
+            update(p => duplicateNodes(setPages(p, list), new Set(nodesOnPage(p, id).map(node => node.id)), { page: page.id }).project); openPage(page.id);
+        },
+        remove: id => { const index = pages.findIndex(page => page.id === id); if (id === pageId) openPage((pages[index + 1] ?? pages[index - 1]).id); update(p => removePage(p, id)); setToast(t('Página excluída. Ctrl Z desfaz.')); },
+    };
+    const changeMany = (ids: string[]) => { setPicked(ids); if (ids.length > 1) setInspected(null); };
     useEffect(() => { const handler = (e: KeyboardEvent) => { if (connection === 'loading' || loadError || e.defaultPrevented || (e.target as HTMLElement).closest('input,textarea,[contenteditable=true],[role=dialog],[role=menu]'))
         return; if (e.key === 'Escape') {
         setInspected(null);
         setSelected(null);
-    } if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+    } if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey)
             redo();
         else
             undo();
-    } if ((e.metaKey || e.ctrlKey) && e.key === 'd' && selected && mode === 'canvas') {
+    } if (mode === 'canvas' && (e.metaKey || e.ctrlKey) && ['a', 'd', 'g'].includes(e.key.toLowerCase())) {
         e.preventDefault();
-        action(selected, 'duplicate');
-    } if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (selected && mode === 'canvas')
-            action(selected, 'delete');
+        const key = e.key.toLowerCase();
+        if (key === 'a') changeMany(pageNodes.map(node => node.id));
+        else if (key === 'g') { if (e.shiftKey || selection.length > 1) many(e.shiftKey ? 'ungroup' : 'group'); }
+        else if (selected) action(selected, 'duplicate'); else many('duplicate');
+    } if (mode === 'canvas' && e.shiftKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'l' && selection.length > 1) many('connect');
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (mode === 'canvas') { if (selected) action(selected, 'delete'); else many('delete'); }
     } if (e.key === '?')
         setHelp(true); }; window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler); });
     const upload = async (files: FileList | File[] | null, targetId?: string, point?: CanvasImportPoint) => {
@@ -241,8 +317,8 @@ export default function App() {
         if (created.length) {
             update(current => {
                 if (current.id !== project.id) return current;
-                const placed = placeImportedNodes(created, current.nodes, point, targetId ?? selected, nodeHeight);
-                return { ...current, nodes: [...current.nodes, ...placed], edges: targetId && current.nodes.some(node => node.id === targetId) ? [...current.edges, ...placed.map(node => ({ id: crypto.randomUUID(), source: node.id, target: targetId }))] : current.edges };
+                const placed = placeImportedNodes(created, here(current), point, targetId ?? selected, nodeHeight);
+                return { ...current, nodes: [...current.nodes, ...placed.map(node => onPage(current, node, pageId))], edges: targetId && current.nodes.some(node => node.id === targetId) ? [...current.edges, ...placed.map(node => ({ id: crypto.randomUUID(), source: node.id, target: targetId }))] : current.edges };
             });
             if (currentProjectId.current === project.id) setSelected(targetId ?? created.at(-1)!.id);
         }
@@ -281,9 +357,9 @@ export default function App() {
         setInspected(null);setModelNode(null);setSettingsOpen(false);setBackupOpen(false);setExportOpen(false);setPreview(null);setHelp(false);setReferenceNode(null);
         const mode:Mode=step==='motion'||step==='timeline'?'motion':step==='library'?'library':'canvas';
         setMode(mode);setTourTools(step==='tools'&&advanced);setTourMenu(step==='node'&&advanced);
-        const examples=prepareTourExamples(project,tourExamplesRef.current,step,t);
+        const examples=prepareTourExamples({...project,nodes:pageNodes},tourExamplesRef.current,step,t);
         tourExamplesRef.current=examples;setTourExamples(examples);
-        const nodes=[...project.nodes,...examples.nodes];
+        const nodes=[...pageNodes,...examples.nodes];
         const node=nodes.find(isTourGenerator);
         const relatedIds=step==='connections'?[...project.edges,...examples.edges].filter(edge=>edge.target===node?.id).map(edge=>edge.source):undefined;
         if(['node','connections','properties','models'].includes(step)){setSelected(node?.id??null);setTourFocus(node?{id:node.id,key:`${step}:${advanced}`,relatedIds}:undefined);}else setTourFocus(undefined);
@@ -291,7 +367,7 @@ export default function App() {
         if(step==='models'&&advanced&&node)setModelNode(node.id);
         if(step==='mcp'&&advanced){setSettingsTab('mcp');setSettingsOpen(true);}
         if(step==='backup'&&advanced)setBackupOpen(true);
-    },[project,t]);
+    },[project,pageNodes,setSelected,t]);
     const startTour=()=>{
         tourSnapshot.current={mode,selected,inspected,url:location.href};
         const examples=emptyTourExamples();tourExamplesRef.current=examples;setTourExamples(examples);
@@ -318,16 +394,17 @@ export default function App() {
         setSettingsTab('mcp');
         setSettingsOpen(true);
     } }}/></div></header>
- {mode === 'canvas' && <Canvas tourMenuOpen={tourMenu} tourFocus={tourFocus} tourAddOpen={tourOpen?tourTools:undefined} project={visibleProject} ready={true} selected={selected} onSelect={setSelected} onUpdate={update} onChange={patch} onAction={action} onModel={setModelNode} onEdit={setInspected} onAdd={add} onLibrary={() => navigate('library')} onUpload={pickFiles} onImportMedia={(files, point) => upload(files, undefined, point)} onSettings={() => { setSettingsTab('providers'); setSettingsOpen(true); }} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/>}
+ {mode === 'canvas' && <Canvas tourMenuOpen={tourMenu} tourFocus={tourFocus} tourAddOpen={tourOpen?tourTools:undefined} project={pageView} whole={visibleProject} pages={pages} pageId={pageId} pageActions={pageActions} counts={counts} ready={true} selection={selection} onSelect={setSelected} onSelectMany={changeMany} onMany={many} runnable={pageNodes.filter(node => selection.includes(node.id) && canRun(node)).length} onUpdate={update} onChange={patch} onAction={action} onModel={setModelNode} onEdit={setInspected} onAdd={add} onLibrary={() => navigate('library')} onUpload={pickFiles} onImportMedia={(files, point) => upload(files, undefined, point)} onSettings={() => { setSettingsTab('providers'); setSettingsOpen(true); }} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo}/>}
  {mode === 'motion' && <Suspense fallback={<ProjectLoading label={t("Preparando o Motion Studio…")}/>}><MotionEditor scene={visibleProject.motion} onChange={motion => update(p => ({ ...p, motion }))} onExport={() => setExportOpen(true)}/></Suspense>}
  {mode === 'library' && <Library nodes={visibleProject.nodes} onPreview={setPreview} onUpload={() => pickFiles()}/>}
  {mode === 'canvas' && inspectNode && <Inspector node={inspectNode} references={visibleProject.edges.filter(e => e.target === inspectNode.id).map(e => visibleProject.nodes.find(n => n.id === e.source)).filter(Boolean) as CanvasNode[]} onClose={() => setInspected(null)} onChange={change => patch(inspectNode.id, change)} onModel={() => setModelNode(inspectNode.id)} onGenerate={() => action(inspectNode.id, 'run')} onCancel={() => action(inspectNode.id, 'cancel')}/>}
  {referenceTarget && <ReferencePicker key={referenceTarget.id} project={project} target={referenceTarget} onClose={() => setReferenceNode(null)} onToggle={sourceId => toggleReference(referenceTarget.id, sourceId)} onImport={files => upload(files, referenceTarget.id)}/>}
  <BackupDialog open={backupOpen} projectId={project.id} onClose={() => setBackupOpen(false)} beforeBackup={saveCurrentProject} onRestore={id => { location.href = `/space?project=${encodeURIComponent(id)}`; }}/>
  <MotionAssistant open={assistantOpen} onClose={() => setAssistantOpen(false)} project={project} onScene={() => void sync()} onConnect={tab => { setAssistantOpen(false); setSettingsTab(tab); if (tab === 'providers') setSettingsProvider('openrouter'); setSettingsOpen(true); }}/><Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} initialTab={settingsTab} initialProvider={settingsProvider}/><ModelPicker hasReferences={project.edges.some(edge => edge.target === modelNode && project.nodes.some(node => node.id === edge.source && !!node.media))} onConnect={() => { setSettingsTab('providers'); setSettingsOpen(true); }} node={visibleProject.nodes.find(n => n.id === modelNode) ?? null} onClose={() => setModelNode(null)} onSelect={chooseModel}/><ExportDialog mode={mode} selectedId={mode === 'canvas' ? selected : null} onDownload={id => action(id, 'download')} beforeExport={saveCurrentProject} open={exportOpen} onClose={() => setExportOpen(false)} project={project}/>
+ {running.length > 0 && <RunDialog nodes={project.nodes.filter(node => running.includes(node.id))} project={project} onClose={() => setRunning([])} onRun={() => void runMany(project.nodes.filter(node => running.includes(node.id)))}/>}
  {previewNode && <MediaPreview key={`${previewNode.id}:${previewNode.media ?? previewNode.artwork ?? ""}`} node={previewNode} onClose={() => setPreview(null)}/>}
  <Modal open={!!historyNode} onOpenChange={o => !o && setHistoryNode(null)} title={t("Histórico")}>{(project.nodes.find(n => n.id === historyNode)?.outputs ?? []).length ? <div className="library-grid">{project.nodes.find(n => n.id === historyNode)?.outputs?.map((url, i) => <a href={url} target="_blank" rel="noopener noreferrer" key={url}>{t("Resultado")} {i + 1}</a>)}</div> : <p className="muted" style={{ fontSize: 13 }}>{t("Nenhum resultado gerado.")}</p>}</Modal><Modal open={rename} onOpenChange={setRename} title={t("Nome do seu projeto")}><form className="form-stack" onSubmit={e => { e.preventDefault(); setRename(false); }}><input aria-label={t("Nome do projeto")} className="text-input" maxLength={120} value={project.name} onChange={e => update(p => ({ ...p, name: e.target.value }))}/><button className="button primary">{t("Salvar nome")}</button></form></Modal>
- <Modal open={help} onOpenChange={setHelp} title={t("Atalhos de teclado")}><div className="keyboard-list"><span>{t("Desfazer")}</span><kbd>⌘ Z</kbd><span>{t("Refazer")}</span><kbd>⌘ ⇧ Z</kbd><span>{t("Duplicar nó")}</span><kbd>⌘ D</kbd><span>{t("Excluir nó")}</span><kbd>Delete</kbd><span>{t("Ajustar zoom")}</span><kbd>⌘ + scroll</kbd><span>{t("Desselecionar")}</span><kbd>Esc</kbd></div></Modal>
+ <Modal open={help} onOpenChange={setHelp} title={t("Atalhos de teclado")}><div className="keyboard-list"><span>{t("Desfazer")}</span><kbd>⌘ Z</kbd><span>{t("Refazer")}</span><kbd>⌘ ⇧ Z</kbd><span>{t("Duplicar nó")}</span><kbd>⌘ D</kbd><span>{t('Selecionar vários')}</span><kbd>{t('arrastar no fundo')}</kbd><span>{t('Somar à seleção')}</span><kbd>⇧ + {t('clique')}</kbd><span>{t('Selecionar tudo')}</span><kbd>⌘ A</kbd><span>{t('Agrupar')}</span><kbd>⌘ G</kbd><span>{t('Desagrupar')}</span><kbd>⌘ ⇧ G</kbd><span>{t('Ligar em sequência')}</span><kbd>⇧ L</kbd><span>{t('Mover o canvas')}</span><kbd>{t('Espaço + arrastar')}</kbd><span>{t("Excluir nó")}</span><kbd>Delete</kbd><span>{t("Ajustar zoom")}</span><kbd>⌘ + scroll</kbd><span>{t("Desselecionar")}</span><kbd>Esc</kbd></div></Modal>
  <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple hidden onChange={e => { void upload(e.target.files, uploadPlace.current.targetId, uploadPlace.current.point).catch(error => setToast(error.message)); e.target.value = ''; }}/><input ref={importRef} type="file" accept=".onun,.zip,.json,.onun.json" hidden onChange={e => { void importProject(e.target.files?.[0]); e.target.value = ''; }}/>
  {saveError && <div className="save-error" role="alert">{t(saveError)}<button onClick={() => downloadFile(`${project.name}.onun.json`, JSON.stringify(project, null, 2))}>{t("Exportar rascunho")}</button></div>}
  {toast && <div className="toast" role="status">{toast}<IconButton icon="close" label={t("Fechar aviso")} onClick={() => setToast('')}/></div>}
