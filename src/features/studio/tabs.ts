@@ -37,6 +37,7 @@ export function fromUrl(search: string): Place | null {
   if (view === 'criar' || !view && projectId && mode) return { view: 'criar', projectId, mode: mode ?? 'imagem', ...(folder ? { folder } : {}) };
   if ((view === 'space' || view === 'motion') && spaceId) return { view, projectId, spaceId };
   if (projectId && (!view || view === 'projeto')) return { view: 'projeto', projectId, ...(section ? { section } : {}), ...(folder ? { folder } : {}) };
+  if ((view === 'spaces' || view === 'ferramentas') && projectId) return { view, projectId };
   if (view && view in VIEW_NAMES && !['projeto', 'space', 'motion'].includes(view)) return { view };
   return tab === 'custos' ? { view: 'gastos' } : null;
 }
@@ -79,5 +80,5 @@ export function describe(place: Place, data: StudioOverview, withProject: boolea
   if (place.view === 'projeto') return { title: name, icon: 'folder', color: project?.color };
   if (place.view === 'criar') { const mode = MODES.find(item => item.id === place.mode) ?? MODES[0]; return { title: of(mode.label), icon: mode.icon, color: project?.color }; }
   if (place.view === 'space' || place.view === 'motion') return { title: place.view === 'motion' ? of('Motion') : of(project?.spaces.find(space => space.id === place.spaceId)?.name ?? 'Space'), icon: place.view, color: project?.color };
-  return { title: VIEW_NAMES[place.view], icon: PINNED.find(item => item.view === place.view)?.icon ?? 'folders' };
+  return { title: VIEW_NAMES[place.view], icon: place.view === 'spaces' ? 'space' : PINNED.find(item => item.view === place.view)?.icon ?? 'folders' };
 }

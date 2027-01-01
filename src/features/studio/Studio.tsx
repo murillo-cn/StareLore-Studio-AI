@@ -74,7 +74,9 @@ export function Studio() {
   const menu = useCallback<StudioContext['menu']>((event, label, items, run) => { if ((event.target as HTMLElement).closest('input,textarea') || !items.length) return; event.preventDefault(); event.stopPropagation(); setContext({ key: event.timeStamp, x: event.clientX, y: event.clientY, label, items, run }); }, []);
   const editing = useCallback((spaceId: string) => now.current.tabs.some(tab => tab.place.spaceId === spaceId && (tab.place.view === 'space' || tab.place.view === 'motion')), []);
   const tabMenu = (event: React.MouseEvent, id: string) => { const rest = now.current.tabs.filter(tab => !isPinned(tab.id) && tab.id !== id); menu(event, 'Aba', [{ label: 'Fechar', value: 'close', icon: 'close' }, { label: 'Fechar as outras', value: 'others', icon: 'tiles', disabled: !rest.length }], value => { if (value === 'close') close(id); else for (const tab of rest) close(tab.id); }); };
-  const blank = useCallback(() => { const id = crypto.randomUUID(); change({ active: id, tabs: [...now.current.tabs, { id, place: { view: 'ferramentas' }, back: [] }] }); }, [change]);
+  // Uma aba nova nasce no último projeto aberto.
+  const recent = useRef(''); recent.current = data?.projects.find(item => item.id === lastProject)?.id ?? data?.projects[0]?.id ?? '';
+  const blank = useCallback(() => { const id = crypto.randomUUID(); change({ active: id, tabs: [...now.current.tabs, { id, place: { view: 'ferramentas', projectId: recent.current || undefined }, back: [] }] }); }, [change]);
 
   // ----------------------------------------------------------------- dados
   const loadOverview = useCallback(async () => { try { const next = await studio<StudioOverview>('/overview'); setData(current => JSON.stringify(current) === JSON.stringify(next) ? current : next); setError(''); } catch (cause) { setError(message(cause)); } }, []);
@@ -172,7 +174,7 @@ export function Studio() {
   if (error && !data) return <main className="st-offline"><h1>O Estúdio não está respondendo</h1><p>{error}</p><p>Abra pelo arquivo Iniciar e tente de novo.</p><button className="button primary" onClick={() => void loadOverview()}>Tentar de novo</button></main>;
   if (!data || !value) return <main className="st-offline"><Eye size={64}/></main>;
   const opened = state.tabs.filter(tab => !isPinned(tab.id));
-  const body = (tab: Tab) => tab.place.view === 'space' || tab.place.view === 'motion' ? <iframe ref={frame => { if (frame) frames.current.set(tab.id, frame); }} title={describe(tab.place, data, true).title} src={`/${tab.place.view}?project=${encodeURIComponent(tab.place.spaceId ?? '')}`} allow="fullscreen; clipboard-read; clipboard-write"/> : <Page place={tab.place} active={tab.id === state.active} lastProject={lastProject} onSearch={() => setSearching(true)}/>;
+  const body = (tab: Tab) => tab.place.view === 'space' || tab.place.view === 'motion' ? <iframe ref={frame => { if (frame) frames.current.set(tab.id, frame); }} title={describe(tab.place, data, true).title} src={`/${tab.place.view}?project=${encodeURIComponent(tab.place.spaceId ?? '')}`} allow="fullscreen; clipboard-read; clipboard-write"/> : <Page place={tab.place} active={tab.id === state.active} lastProject={recent.current} onSearch={() => setSearching(true)}/>;
   return <Context.Provider value={value}><div className="st-app">
     <header className="st-bar"><button className="st-brand" aria-label="Início" onClick={() => open({ view: 'inicio' })}><Logo width={92}/></button>
       <nav className="st-pins" aria-label="Principal">{PINNED.map(item => <IconButton key={item.id} icon={item.icon} label={item.label} active={state.active === item.id} onClick={() => state.active === item.id ? go({ view: item.view }) : change({ ...now.current, active: item.id })}/>)}<IconButton icon="search" label="Buscar (Ctrl K)" onClick={() => setSearching(true)}/></nav>
@@ -184,8 +186,8 @@ export function Studio() {
         <Menu label="Menu" className={`icon-button ${!Object.values(configured).some(Boolean) ? 'st-unread' : ''}`} align="end" trigger={<Icon name="settings"/>} items={[{ label: 'Aparência', value: 'appearance', icon: 'sliders' }, { label: 'Chaves de IA', value: 'providers', icon: 'link' }, { label: 'Claude e GPT', value: 'mcp', icon: 'mcp' }, { label: 'Avisos, abas e atalhos', value: 'general', icon: 'bell' }, { label: 'Pasta de trabalho', value: 'folder', icon: 'folder' }, { label: 'Gastos', value: 'costs', icon: 'wallet', separator: true }, { label: `Versão ${data.version}`, value: 'version', disabled: true, separator: true }]} onSelect={item => item === 'costs' ? open({ view: 'gastos' }) : setSettings(item as SettingsTab)}/></div></header>
     <div className="st-pages">{state.tabs.filter(tab => seen.has(tab.id)).map(tab => <div key={tab.id} className={`st-page ${tab.id === state.active ? 'on' : ''}`} inert={tab.id !== state.active}>{body(tab)}</div>)}</div>
     {context && <ContextMenu key={context.key} at={context} label={context.label} items={context.items} onSelect={context.run} onClose={() => setContext(null)}/>}
-    {dialog && <Dialogs dialog={dialog} lastProject={lastProject} onClose={() => setDialog(null)}/>}
-    {searching && <Search project={data.projects.find(item => item.id === lastProject)?.id ?? data.projects[0]?.id ?? ''} onClose={() => setSearching(false)}/>}
+    {dialog && <Dialogs dialog={dialog} lastProject={recent.current} onClose={() => setDialog(null)}/>}
+    {searching && <Search project={recent.current} onClose={() => setSearching(false)}/>}
     <Settings open={settings !== null} onClose={() => { setSettings(null); setWanted(undefined); }} initialTab={settings ?? 'providers'} initialProvider={wanted ?? provider} general={<GeneralSettings/>} folder={<FolderSettings/>}/>
     {toast && <div className="toast" role="status">{toast.text}{toast.undo && <button className="button" onClick={() => { toast.undo?.(); setToast(null); }}>Desfazer</button>}<IconButton icon="close" label="Fechar aviso" onClick={() => setToast(null)}/></div>}
   </div></Context.Provider>;

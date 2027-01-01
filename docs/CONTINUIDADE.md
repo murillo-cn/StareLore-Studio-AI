@@ -174,6 +174,9 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 - O Projeto pessoal é criado pelo servidor e não vai para a Lixeira.
 
 **Provedores**
+- Space: o preço no botão de cada bloco vem de `NodePrice.tsx` (só consulta bloco visível, três por vez, guarda 5 minutos). Os gastos vêm de `/costs?space=` e acompanham o Space quando ele muda de projeto; exceção: mover o Space principal cria outro id, e o histórico fica com o antigo.
+- Onde se cria: ferramentas do Início usam o projeto pessoal; Nova aba usa o último projeto aberto. Space abre a lista (`spaces`), com filtro de projeto.
+- Lado do painel de criar: `side` nas preferências, escolhido em Layout; no celular fica sempre embaixo. No aplicativo, nada pode ficar nos 47px de cima à direita: são os botões da janela.
 - `@imagem1` e `@video1` (`shared/mentions.ts`, campo em `src/components/MentionField.tsx`): o texto guardado fica como a pessoa escreveu e cada provedor recebe a forma que o modelo entende. Seedance e Muse: `@Image1`; Kling 4.0 no Higgsfield: `@image_1`; os outros: `reference image 1`. Uma imagem citada vai como referência, não como primeiro quadro, quando o modelo tem essa opção.
 - O que cada modelo do Higgsfield aceita sai do esquema oficial (`accepts` em `server/higgsfield.ts`), não de regra escrita à mão. Preço em texto: `server/higgsfieldPricing.ts`. Preço que não existe vira "sem preço antes", com o motivo: nunca inventar.
 - Conferência grátis de 31/12/2026: 389 de 421 modelos com preço. O resto é cobrado por uso, está fora do ar ou exige entrada que o app não oferece.

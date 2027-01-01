@@ -69,6 +69,8 @@ try {
   assert.equal((await readdir(join(workspace, 'Clientes/Pessoal/Curta Noir/Imagens'))).length, 2);
   // Animar leva a imagem para o Vídeo e troca a rota do modelo
   await front.locator('.st-card-media').first().click(); await page.getByText('Copiar', { exact: true }).waitFor(); await shot('03-detalhe');
+  // No aplicativo, minimizar, maximizar e fechar ficam nos 47px de cima: nada da janela aberta pode entrar ali
+  await page.evaluate(() => { document.documentElement.dataset.app = '1'; }); assert.ok((await page.locator('.st-detail').boundingBox())!.y >= 47); await shot('03b-detalhe-app'); await page.evaluate(() => { delete document.documentElement.dataset.app; });
   await page.locator('.st-info').getByRole('button', { name: 'Animar' }).click(); await front.locator('.st-refs img').waitFor();
   // Duração na régua
   const seconds = front.getByRole('button', { name: 'Duração', exact: true }), short = await seconds.innerText(); await seconds.click(); const ruler = page.getByRole('slider', { name: 'Duração' }); await ruler.press('End'); await shot('04a-duracao'); await page.waitForFunction(text => document.querySelector('.st-page.on [aria-label="Duração"]')?.textContent !== text, short);
@@ -131,6 +133,11 @@ try {
   await page.goto(base); await page.locator('.st-tab').nth(2).waitFor(); await front.locator('.st-card').first().waitFor(); await shot('13-inicio');
   // Ferramentas do início abrem no projeto pessoal, não no último projeto
   await front.locator('.st-tiles').getByRole('button', { name: 'Vídeo', exact: true }).click(); await front.getByRole('button', { name: 'Trocar de projeto' }).getByText('Projeto pessoal').waitFor(); assert.equal(await front.locator('.brand-spin').count(), 0); await shot('13b-pessoal'); await page.locator('.st-tab.on .st-tab-close').click(); await pin('Início');
+  // Space no início abre a lista, numa aba. Nova aba nasce no último projeto aberto e cria nele
+  await front.locator('.st-tiles').getByRole('button', { name: 'Space', exact: true }).click(); await front.getByRole('heading', { name: 'Todos os Spaces' }).waitFor(); await front.locator('.st-space').first().waitFor(); await shot('13c-spaces');
+  await front.getByRole('button', { name: 'Trocar de projeto' }).click(); await page.getByRole('menuitemradio', { name: 'Projeto pessoal' }).click(); await front.getByText('Clique em Novo Space').waitFor(); await front.getByRole('button', { name: 'Trocar de projeto' }).click(); await page.getByRole('menuitemradio', { name: 'Curta Noir' }).click(); await front.locator('.st-space').first().waitFor(); await page.locator('.st-tab.on .st-tab-close').click();
+  await page.getByRole('button', { name: 'Nova aba (Alt T)' }).click(); await front.getByRole('button', { name: 'Trocar de projeto' }).getByText('Curta Noir').waitFor(); await front.locator('.st-card').first().waitFor(); await shot('13d-nova-aba');
+  await front.locator('.st-tool-list').getByRole('button', { name: 'Space' }).click(); await front.getByRole('heading', { name: 'Todos os Spaces' }).waitFor(); await front.getByRole('button', { name: 'Trocar de projeto' }).getByText('Curta Noir').waitFor(); await page.locator('.st-tab.on .st-tab-close').click(); await pin('Início');
   await page.keyboard.press('Control+k'); await page.getByLabel('Buscar em tudo').fill('detetive'); await page.getByRole('option').nth(1).waitFor(); await shot('14-busca'); await page.keyboard.press('Enter'); await page.locator('.st-detail').waitFor(); await page.keyboard.press('Escape');
   await pin('Projetos'); await front.locator('.st-project').first().waitFor(); await shot('15-projetos');
   // Dois projetos abertos ao mesmo tempo, cada um na sua aba; trocar guarda onde cada um estava
@@ -148,10 +155,16 @@ try {
   await pick(board, 'Ver informações'); await page.locator('.st-facts-list').getByText('Trailer Neon').waitFor(); await shot('16c-space-info'); await page.keyboard.press('Escape');
   await pick(board, 'Mandar para a Lixeira'); await board.waitFor({ state: 'detached' }); await front.locator('.st-side').getByRole('button', { name: 'Lixeira' }).click(); await front.getByText('Storyboard').waitFor(); await page.getByRole('button', { name: 'Desfazer' }).click(); await front.getByText('Storyboard').waitFor({ state: 'detached' });
   for (const [name, file] of [['Todos os Spaces', '16-spaces'], ['Lixeira', '17-lixeira']]) { await front.locator('.st-side').getByRole('button', { name }).click(); await front.getByRole('heading', { name }).waitFor(); await page.waitForTimeout(300); await shot(file); }
-  await pin('Criar'); await front.getByText('Canvas de blocos conectados').waitFor(); await shot('18-criar');
+  await pin('Criar'); await front.locator('.st-tool-list').getByRole('button', { name: 'Importar' }).waitFor(); await shot('18-criar');
   // Trocar de provedor: compara preços, mostra o saldo, avisa quando não cobre e gera por lá
   await pin('Projetos'); await front.locator('.st-side-list').getByRole('button', { name: 'Trailer Neon', exact: true }).click(); await front.getByRole('heading', { name: 'Trailer Neon' }).waitFor(); await create('Vídeo'); await front.getByLabel('Prompt').fill('Letreiro acende na chuva');
-  await front.locator('.st-provider').click(); await page.locator('.st-route').getByText('700 créditos').waitFor(); await page.locator('.st-route').getByText('US$ 0,20').waitFor(); await shot('18b-provedores');
+  await front.locator('.st-provider').click(); await page.locator('.st-route').getByText('700 créditos').waitFor(); await page.locator('.st-route').getByText('US$ 0,20').waitFor(); await shot('18b-provedores'); await page.keyboard.press('Escape');
+  // Nome de cena comprido cabe, e o painel de criar vai para o lado que a pessoa escolher
+  await front.getByRole('button', { name: 'Nome da cena' }).click(); await page.getByLabel('Cena', { exact: true }).fill('Um quarto no interior do Brasil com a janela aberta e chuva'); await page.getByRole('button', { name: 'Pronto' }).click(); await page.locator('.modal').waitFor({ state: 'detached' });
+  const side = async (name: string) => { await front.getByRole('button', { name: 'Layout', exact: true }).click(); await page.locator('.st-sides').getByRole('button', { name }).click(); await page.keyboard.press('Escape'); await page.locator('.st-sides').waitFor({ state: 'detached' }); return (await front.locator('.st-composer').boundingBox())!; };
+  await shot('18h-esquerda'); const right = await side('Direita'); assert.ok(right.x > 1000); await shot('18h-direita'); const top = await side('Em cima'); assert.ok(top.width > 1300 && top.y < 200); await shot('18h-cima'); const bottom = await side('Embaixo'); assert.ok(bottom.width > 1300 && bottom.y > 450); await shot('18h-baixo');
+  for (const name of ['Cinema', 'Vídeo']) { await mode(name); await page.waitForTimeout(300); if (name === 'Cinema') await shot('18h-baixo-cinema'); } assert.ok((await side('Esquerda')).x < 40);
+  await front.locator('.st-scene').click(); await page.getByLabel('Cena', { exact: true }).fill(''); await page.getByRole('button', { name: 'Pronto' }).click(); await page.locator('.modal').waitFor({ state: 'detached' }); await front.locator('.st-provider').click();
   await page.locator('.st-route', { hasText: 'OpenRouter' }).click(); await front.locator('.st-price-note').getByText('O OpenRouter não informou os preços agora.').waitFor(); await front.locator('.st-generate').getByText('sem preço antes').waitFor().catch(() => undefined); await shot('18b2-sem-preco'); await front.locator('.st-provider').click();
   await page.locator('.st-route', { hasText: 'Magnific' }).click(); await front.locator('.st-provider').getByText('1.200 créditos').waitFor(); await front.locator('.st-generate').getByText('700 créditos').waitFor();
   await front.getByRole('group', { name: 'Takes' }).getByRole('button', { name: 'Mais um' }).click(); await front.getByText('Saldo menor que o preço').waitFor(); await shot('18c-saldo');

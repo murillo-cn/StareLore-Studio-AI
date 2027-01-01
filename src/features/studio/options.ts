@@ -108,5 +108,5 @@ export const STATUS = { none: { label: 'Sem status', color: '#6e7076' }, review:
 const number = (value: number, digits: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: digits });
 export function money(cost?: { credits?: number; usd?: number } | null, times = 1) {
   if (!cost) return '';
-  return [cost.credits ? `${number(cost.credits * times, 2)} créditos` : '', cost.usd ? `US$ ${(cost.usd * times).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''].filter(Boolean).join(' · ');
+  return [cost.credits ? `${number(cost.credits * times, 2)}\u00a0créditos` : '', cost.usd ? `US$\u00a0${(cost.usd * times).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''].filter(Boolean).join(' · ');
 }

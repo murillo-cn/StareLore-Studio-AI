@@ -422,8 +422,9 @@ export class Library {
     }));
     return { id: project.id, name: project.name, client: project.client, folder: project.path, updatedAt: files[0]?.createdAt ?? project.info.createdAt, naming: project.info.naming, images: count('image'), videos: count('video'), audios: count('audio'), ...(cover ? { cover: { url: cover.url, kind: cover.kind as 'image' | 'video' } } : {}), ...total, spaces, color: this.store.color(project), pinned: project.info.pinned ?? false, folders };
   }
-  async costs() {
-    const rows = await Promise.all(this.store.projects().map(async project => (await this.records(project.id)).filter(record => record.status === 'pronto' && record.cost).map(record => ({ id: record.id, projectId: project.id, project: project.name, client: project.client, title: record.title, version: record.version, model: record.model, provider: record.provider, kind: record.kind, createdAt: record.createdAt, outputs: record.files.length, ...record.cost as Cost }))));
+  /** Com `space`, só o que foi gerado nos blocos dele, mesmo que ele tenha mudado de projeto. */
+  async costs(space?: string) {
+    const rows = await Promise.all(this.store.projects().map(async project => (await this.records(project.id)).filter(record => record.status === 'pronto' && record.cost && (!space || record.spaceId === space)).map(record => ({ id: record.id, projectId: project.id, project: project.name, client: project.client, title: record.title, version: record.version, model: record.model, provider: record.provider, kind: record.kind, createdAt: record.createdAt, outputs: record.files.length, spaceId: record.spaceId, nodeId: record.nodeId, file: record.files[0] ? fileUrl(project.id, record.files[0]) : undefined, ...record.cost as Cost }))));
     return rows.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 

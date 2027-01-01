@@ -7,8 +7,10 @@ import type { Place } from './tabs';
 import { studio } from './studioApi';
 
 export type Shape = 'linha' | 'original' | 'quadrado';
-export interface Preferences { shape: Shape; size: number; fields: { title: boolean; status: boolean; tags: boolean; model: boolean }; sort: 'nome' | 'recentes' | 'cliente'; notify: boolean; sound: boolean; projectInTabs: boolean }
-const DEFAULTS: Preferences = { shape: 'original', size: 3, fields: { title: true, status: true, tags: true, model: true }, sort: 'nome', notify: false, sound: false, projectInTabs: true };
+/** Onde fica o painel de criar. */
+export type Side = 'esquerda' | 'direita' | 'cima' | 'baixo';
+export interface Preferences { side: Side; shape: Shape; size: number; fields: { title: boolean; status: boolean; tags: boolean; model: boolean }; sort: 'nome' | 'recentes' | 'cliente'; notify: boolean; sound: boolean; projectInTabs: boolean }
+const DEFAULTS: Preferences = { side: 'esquerda', shape: 'original', size: 3, fields: { title: true, status: true, tags: true, model: true }, sort: 'nome', notify: false, sound: false, projectInTabs: true };
 const KEY = 'starelore-preferencias';
 export function loadPreferences(): Preferences { try { const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Preferences>; return { ...DEFAULTS, ...saved, fields: { ...DEFAULTS.fields, ...saved.fields } }; } catch { return DEFAULTS; } }
 export function storePreferences(value: Preferences) { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch { /* Vale só nesta janela. */ } }

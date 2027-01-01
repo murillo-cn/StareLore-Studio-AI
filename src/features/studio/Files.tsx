@@ -98,7 +98,7 @@ export function useFilter(files: StudioFile[]) {
 }
 type FilterState = ReturnType<typeof useFilter>;
 
-export function Toolbar({ state, favorites = true }: { state: FilterState; favorites?: boolean }) {
+export function Toolbar({ state, favorites = true, composer = false }: { state: FilterState; favorites?: boolean; composer?: boolean }) {
   const { filter, set, files } = state, { preferences, prefer } = useStudio(), [searching, setSearching] = useState(false);
   const options = (values: (string | undefined)[]) => [...new Set(values.filter((value): value is string => !!value))].sort();
   const ratios = options(files.map(file => file.generation?.aspectRatio)), models = options(files.map(file => file.generation?.model)), tags = knownTags(files), extra = filter.kind !== 'todos' || filter.status.length || filter.days || filter.origin || filter.ratio || filter.model || filter.tag || filter.favorite === 'nao';
@@ -109,7 +109,8 @@ export function Toolbar({ state, favorites = true }: { state: FilterState; favor
     <Popover label="Layout" className="st-tool" width={280} trigger={<><Icon name="tiles" size={16}/><span>Layout</span></>}>{() => <>
       <div className="st-segment">{shapes.map(([id, label, icon]) => <button key={id} type="button" className={preferences.shape === id ? 'on' : ''} aria-pressed={preferences.shape === id} onClick={() => prefer({ shape: id })}><Icon name={icon} size={17}/>{label}</button>)}</div>
       <label className="st-size">Tamanho<input type="range" min={1} max={5} step={1} value={preferences.size} onChange={event => prefer({ size: Number(event.target.value) })}/></label>
-      <h3>Mostrar</h3><div className="st-pills">{fields.map(([id, label]) => pill(label, preferences.fields[id], () => prefer({ fields: { ...preferences.fields, [id]: !preferences.fields[id] } })))}</div></>}</Popover>
+      <h3>Mostrar</h3><div className="st-pills">{fields.map(([id, label]) => pill(label, preferences.fields[id], () => prefer({ fields: { ...preferences.fields, [id]: !preferences.fields[id] } })))}</div>
+      {composer && <><h3>Painel de criar</h3><div className="st-segment st-sides">{([['esquerda', 'Esquerda'], ['direita', 'Direita'], ['cima', 'Em cima'], ['baixo', 'Embaixo']] as const).map(([id, label]) => <button key={id} type="button" className={preferences.side === id ? 'on' : ''} aria-pressed={preferences.side === id} onClick={() => prefer({ side: id })}><i data-side={id}/>{label}</button>)}</div></>}</>}</Popover>
     <Popover label="Filtros" className={`st-tool ${extra ? 'on' : ''}`} width={440} trigger={<><Icon name="filter" size={16}/><span>Filtros</span></>}>{() => <>
       <h3>Tipo</h3><div className="st-pills">{KINDS.map(item => pill(<><Icon name={item.icon} size={14}/>{item.label}</>, filter.kind === item.id, () => set({ kind: item.id }), item.id))}</div>
       <h3>Status</h3><div className="st-pills">{STATUSES.filter(key => key !== 'none').map(key => pill(<span className={`st-status-${key}`}><Icon name={STATUS_ICON[key]} size={14}/>{STATUS[key].label}</span>, filter.status.includes(key), () => set({ status: filter.status.includes(key) ? filter.status.filter(item => item !== key) : [...filter.status, key] }), key))}</div>

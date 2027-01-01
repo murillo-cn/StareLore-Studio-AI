@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.14.0 (2027-01-01)
+
+- Space: preço no botão de cada bloco e painel com os gastos do Space. Space no Início abre a lista de todos os Spaces. Nova aba abre no último projeto, com atalhos e arquivos recentes. Em Layout, escolha o painel de criar à esquerda, à direita, em cima ou embaixo. Corrigido: botões da janela cobrindo o arquivo aberto e nomes cortados.
+
 ## 1.13.0 (2026-12-31)
 
 - Digite @ no prompt para citar uma imagem ou vídeo de referência (@imagem1, @video1), também no Space; clicar no nome embaixo da miniatura faz o mesmo. Movimento de câmera agora mostra um clipe de cada movimento no lugar da foto parada.

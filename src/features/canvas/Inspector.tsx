@@ -1,4 +1,5 @@
 import { MentionField } from '../../components/MentionField';
+import { NodePrice } from './NodePrice';
 import { mentionMedia } from '../../lib/useGeneration';
 import { DurationPicker } from '../../components/Options';
 import { modelDisplayName, modelSettings, videoDurationChoices } from '../../../shared/modelCatalog';
@@ -44,6 +45,6 @@ export function Inspector({ node, references, onClose, onChange, onModel, onGene
       <label className="form-field">Status<Select label={t('Status do nó')} value={node.status} options={Object.entries(statusLabels).map(([value, label]) => ({ value, label: t(label) }))} onChange={status => onChange({ status: status as ReviewStatus })} /></label>
       {node.error && <p className="inline-error" role="alert">{node.error}</p>}
     </div>
-    {!result && !['text', 'reference'].includes(node.kind) && <div className="inspector-footer"><button className="button primary" disabled={node.generationCancelling} onClick={node.generationStatus === 'running' ? onCancel : onGenerate}><Icon name={node.generationStatus === 'running' ? 'close' : 'motion'} size={16} />{node.generationCancelling ? t('Cancelando geração…') : node.generationStatus === 'running' ? t('Cancelar geração') : node.kind === 'motion' ? t('Abrir Motion Studio') : t('Iniciar geração')}</button><small>{node.kind === 'motion' ? t('Preview e renderização no seu computador.') : t('A geração usa os créditos do seu provedor.')}</small></div>}
+    {!result && !['text', 'reference'].includes(node.kind) && <div className="inspector-footer"><button className="button primary" disabled={node.generationCancelling} onClick={node.generationStatus === 'running' ? onCancel : onGenerate}><Icon name={node.generationStatus === 'running' ? 'close' : 'motion'} size={16} />{node.generationCancelling ? t('Cancelando geração…') : node.generationStatus === 'running' ? t('Cancelar geração') : node.kind === 'motion' ? t('Abrir Motion Studio') : t('Iniciar geração')}{generation && node.generationStatus !== 'running' && <NodePrice node={node} model={model} settings={settings} media={mentionMedia(references, node.kind === 'video')}/>}</button><small>{node.kind === 'motion' ? t('Preview e renderização no seu computador.') : t('A geração usa os créditos do seu provedor.')}</small></div>}
   </aside>;
 }
