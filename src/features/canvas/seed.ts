@@ -2,7 +2,7 @@ import { t } from '../../lib/i18n';
 import type { CanvasNode, Project } from '../../../shared/project';
 import { createEmptyMotionScene } from '../../../shared/emptyMotion';
 export const newNode = (kind: CanvasNode['kind'], x = 500, y = 100): CanvasNode => ({
-  id: crypto.randomUUID(), kind, title: t(kind === 'image' ? 'Gerar imagem' : kind === 'video' ? 'Gerar vídeo' : kind === 'motion' ? 'Cena de motion' : kind === 'text' ? 'Nota de direção' : 'Referência'),
+  id: crypto.randomUUID(), kind, title: t(kind === 'image' ? 'Gerar imagem' : kind === 'video' ? 'Gerar vídeo' : kind === 'motion' ? 'Cena de motion' : kind === 'text' ? 'Texto' : 'Referência'),
   x, y, width: kind === 'reference' ? 250 : 350, prompt: '', model: kind === 'video' ? 'bytedance/seedance-2.0/text-to-video' : 'google/gemini-2.5-flash-image', provider: kind === 'video' ? 'higgsfield' : 'openrouter', aspectRatio: '1:1', resolution: '1K', count: 1, status: 'none', generationStatus: 'idle',
 });
 const node = (id: string, props: Partial<CanvasNode>): CanvasNode => ({...newNode('image'), id, ...props});

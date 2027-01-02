@@ -5,9 +5,9 @@ import { providerSchema, type Provider } from './credentials.js';
 import { HttpError } from './errors.js';
 import { parseFileUrl, type Cost } from '../shared/studio.js';
 import {HiggsfieldCatalog,buildHiggsfieldInput,describeHiggsfield,selectHiggsfield} from './higgsfield.js';
-import {buildOpenRouterInput,describeOpenRouter,type OpenRouterParameters} from './openrouter.js';
+import {buildOpenRouterInput,describeOpenRouter,inlineMedia,type OpenRouterParameters} from './openrouter.js';
 import {providerErrorMessage} from './providerErrors.js';
-import { ASSISTANT_IDS, MAX_VIDEO_SECONDS, type VideoLimits } from '../shared/modelCatalog.js';
+import { ASSISTANT_IDS, MAX_VIDEO_SECONDS, type CatalogModel, type VideoLimits } from '../shared/modelCatalog.js';
 import type { Assistants } from './assistants.js';
 import { buildMagnificInput, magnificCost, magnificCreation, magnificModels, magnificPath, magnificTablePrice, selectMagnific } from './magnific.js';
 import { mentionsIn, missingMention } from '../shared/mentions.js';
@@ -16,7 +16,8 @@ import { openRouterImageCost, openRouterVideoCost } from './openrouterPricing.js
 import { buildVidLabInput, describeVidLab, readVidLab, vidLabCost, vidLabResult, type VidLabModel } from './vidlab.js';
 
 export const VIDEO_ASSET = /^\/api\/(?:projects\/([a-zA-Z0-9_-]+)\/)?assets\/([a-zA-Z0-9_-]+\.(?:mp4|mov|webm))$/;
-export interface LocalVideo { path: string; size: number; mime: string }
+export const AUDIO_ASSET = /^\/api\/(?:projects\/([a-zA-Z0-9_-]+)\/)?assets\/([a-zA-Z0-9_-]+\.(?:mp3|wav|m4a|ogg|aac|flac))$/;
+export interface LocalMedia { path: string; size: number; mime: string }
 export const generationSchema = z.object({
   provider: providerSchema,
   /** Motion escrito pelo Claude ou GPT já conectado no computador, sem chave de API. */
@@ -32,6 +33,8 @@ export const generationSchema = z.object({
   references: z.array(z.string().max(12_000_000).refine(value => /^https:\/\//.test(value) || /^data:image\/(png|jpeg|webp);base64,/.test(value) || /^\/api\/(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/[a-zA-Z0-9_-]+\.(png|jpe?g|webp)$/.test(value) || /\.(png|jpe?g|webp)$/i.test(value) && parseFileUrl(value) !== null)).max(8).default([]),
   /** Vídeos de referência: endereço público ou arquivo de um projeto. */
   videos: z.array(z.string().max(4000).refine(value => /^https:\/\//.test(value) || VIDEO_ASSET.test(value) || /\.(mp4|mov|webm)$/i.test(value) && parseFileUrl(value) !== null, 'Use um vídeo MP4, MOV ou WebM como referência.')).max(10).optional(),
+  /** Áudios de referência: voz, música ou som para o vídeo seguir. */
+  audios: z.array(z.string().max(4000).refine(value => /^https:\/\//.test(value) || AUDIO_ASSET.test(value) || /\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(value) && parseFileUrl(value) !== null, 'Use um áudio MP3, WAV, M4A, OGG, AAC ou FLAC como referência.')).max(10).optional(),
   /** Soma da duração desses vídeos: alguns provedores cobram por ela. */
   videoSeconds: z.number().finite().positive().max(3600).optional(),
   projectId: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/).optional(),
@@ -87,9 +90,11 @@ function imageBytes(reference:string){
 const ORIGINS: Record<Provider, string> = { openrouter: 'https://openrouter.ai/api/v1', higgsfield: 'https://api.higgsfield.ai', magnific: 'https://api.magnific.com', vidlab: 'https://vidlab.ai/v1' };
 /** Endereço de faz de conta: o preço depende das opções, não de qual imagem vai junto. */
 const standIn = (reference: string, index: number) => reference.startsWith('https://') ? reference : `https://upload.higgsfield.ai/reference-${index}.png`;
-const stoodIn = (input: GenerationRequest) => ({ ...input, references: input.references.map(standIn), ...(input.videos ? { videos: input.videos.map((video, index) => video.startsWith('https://') ? video : `https://upload.higgsfield.ai/reference-${index}.mp4`) } : {}) });
+const stoodIn = (input: GenerationRequest) => ({ ...input, references: input.references.map(standIn), ...(input.videos ? { videos: input.videos.map((video, index) => video.startsWith('https://') ? video : `https://upload.higgsfield.ai/reference-${index}.mp4`) } : {}), ...(input.audios ? { audios: input.audios.map((audio, index) => audio.startsWith('https://') ? audio : `https://upload.higgsfield.ai/reference-${index}.mp3`) } : {}) });
 
-const NO_VIDEO = 'Este modelo não aceita vídeo de referência. Use um do VidLab ou do Higgsfield que aceite.';
+type OpenMedia = (url: string, kind: 'video' | 'audio') => Promise<LocalMedia>;
+const FORMATS: Record<string, string> = { 'video/quicktime': 'MOV', 'audio/mpeg': 'MP3', 'audio/mp4': 'M4A' };
+const asData = (mime: string, bytes: Buffer) => `data:${mime};base64,${bytes.toString('base64')}`;
 
 export class Providers {
   private cache = new Map<string, { expires: number; models: Model[] }>();
@@ -144,8 +149,8 @@ export class Providers {
           const parameterKey=`${kind}:${String(item.id)}`;
           this.openRouterPrices.set(parameterKey,item.pricing_skus);
           if(parameters)this.openRouterParameters.set(parameterKey,parameters);else this.openRouterParameters.delete(parameterKey);
-          const needsVideo=Array.isArray(item.required_input_modalities)&&item.required_input_modalities.includes('video');
-          return {id:String(item.id),name:String(item.name??item.id),provider,kind,...(needsVideo?{supported:false,unavailableReason:'Este modelo parte de um vídeo, e o app ainda não envia vídeo ao OpenRouter.'}:{}),...(capabilities?{capabilities}:{})};
+          const upscales=/upscale/.test(String(item.id));
+          return {id:String(item.id),name:String(item.name??item.id),provider,kind,...(upscales?{supported:false,unavailableReason:'Este modelo só aumenta um vídeo pronto, e o app ainda não tem essa ferramenta.'}:{}),...(capabilities?{capabilities}:{})};
         });
         this.cache.set(key, { expires: Date.now() + 300_000, models });
         return { models, source: 'live' };
@@ -178,15 +183,26 @@ export class Providers {
     return this.vidlabUpload(mime, bytes, signal);
   }
   /** Só abre o arquivo na hora de enviar: vídeo não passa pela tela nem fica no histórico. */
-  private videos(input: GenerationRequest, limits: VideoLimits | undefined, openVideo: ((url: string) => Promise<LocalVideo>) | undefined, send: (mime: string, bytes: Buffer) => Promise<string>) {
-    return this.upload(input.videos ?? [], async reference => {
+  private async media(input: GenerationRequest, capabilities: CatalogModel['capabilities'], open: OpenMedia | undefined, send: (mime: string, bytes: Buffer, kind: 'video' | 'audio') => Promise<string>) {
+    const [videos, audios] = await Promise.all([this.files('video', input.videos, capabilities?.videoReferences, open, send), this.files('audio', input.audios, capabilities?.audioReferences, open, send)]);
+    return { ...(input.videos ? { videos } : {}), ...(input.audios ? { audios } : {}) };
+  }
+  private files(kind: 'video' | 'audio', urls: string[] = [], limits: VideoLimits | undefined, open: OpenMedia | undefined, send: (mime: string, bytes: Buffer, kind: 'video' | 'audio') => Promise<string>) {
+    const name = kind === 'video' ? 'vídeo' : 'áudio';
+    return this.upload(urls, async reference => {
       if (reference.startsWith('https://')) return reference;
-      if (!openVideo) throw new HttpError(400, 'Vídeo de referência inválido.', 'invalid_reference');
-      const file = await openVideo(reference), mb = limits?.mb ?? 100;
-      if (file.size > mb * 1_000_000) throw new HttpError(400, `Este modelo aceita vídeos de referência de até ${mb} MB.`, 'invalid_reference');
-      if (limits?.types?.length && !limits.types.includes(file.mime)) throw new HttpError(400, `Este modelo aceita vídeo de referência em ${limits.types.map(type => type === 'video/quicktime' ? 'MOV' : type.slice(6).toUpperCase()).join(' ou ')}.`, 'invalid_reference');
-      return send(file.mime, await readFile(file.path));
+      if (!open) throw new HttpError(400, `Arquivo de ${name} inválido.`, 'invalid_reference');
+      const file = await open(reference, kind), mb = limits?.mb ?? 100;
+      if (file.size > mb * 1_000_000) throw new HttpError(400, `Este modelo aceita ${name}s de referência de até ${mb} MB.`, 'invalid_reference');
+      if (limits?.types?.length && !limits.types.includes(file.mime)) throw new HttpError(400, `Este modelo aceita ${name} de referência em ${[...new Set(limits.types.filter(type => type.startsWith(kind)).map(type => FORMATS[type] ?? type.slice(6).toUpperCase()))].join(' ou ')}.`, 'invalid_reference');
+      return send(file.mime, await readFile(file.path), kind);
     });
+  }
+  /** Há provedor que só lê vídeo e áudio por link: o arquivo sobe por uma conta que já esteja conectada. */
+  private publicLink(mime: string, bytes: Buffer, signal: AbortSignal) {
+    if (this.configured('higgsfield')) return this.higgsfieldUpload(mime, bytes, signal);
+    if (this.configured('vidlab')) return this.vidlabUpload(mime, bytes, signal);
+    throw new HttpError(400, 'Este provedor só lê vídeo e áudio por link público. Conecte também o Higgsfield ou o VidLab, que o arquivo sobe por lá.', 'upload_needed');
   }
   private async vidlabUpload(mime: string, bytes: Buffer, signal: AbortSignal) {
     const url = ((await this.json('vidlab', '/uploads', 'POST', bytes, signal, true, { 'Content-Type': mime })).data as Json | undefined)?.url;
@@ -194,9 +210,8 @@ export class Providers {
     return url;
   }
 
-  async submit(input: GenerationRequest, signal: AbortSignal, id: string = input.requestId ?? randomUUID(), openVideo?: (url: string) => Promise<LocalVideo>): Promise<Json> {
-    if (input.videos?.length && input.provider !== 'vidlab' && input.provider !== 'higgsfield') throw new HttpError(400, NO_VIDEO, 'unsupported_references');
-    const lost = input.kind === 'motion' ? '' : missingMention(input.prompt, input.references.length, input.videos?.length ?? 0);
+  async submit(input: GenerationRequest, signal: AbortSignal, id: string = input.requestId ?? randomUUID(), open?: OpenMedia): Promise<Json> {
+    const lost = input.kind === 'motion' ? '' : missingMention(input.prompt, input.references.length, input.videos?.length ?? 0, input.audios?.length ?? 0);
     if (lost) throw new HttpError(400, lost, 'missing_references');
     if (input.kind === 'motion') {
       if (input.assistant) {
@@ -217,25 +232,34 @@ export class Providers {
       signal.throwIfAborted();
       const model=catalog.models.find(item=>item.id===input.model);
       const parameters=catalog.source==='live'&&model?this.openRouterParameters.get(`${input.kind}:${input.model}`):undefined;
-      const body=buildOpenRouterInput(input,parameters,model?.capabilities as Parameters<typeof buildOpenRouterInput>[2]);
+      const capabilities=model?.capabilities as Parameters<typeof buildOpenRouterInput>[2];
+      let sent=input;
+      if(input.videos?.length||input.audios?.length){
+        buildOpenRouterInput(stoodIn(input),parameters,capabilities); // Confere tudo antes de enviar arquivos.
+        sent={...input,...await this.media(input,capabilities,open,async(mime,bytes,kind)=>inlineMedia(input.model,kind)?asData(mime,bytes):this.publicLink(mime,bytes,signal))};
+      }
+      const body=buildOpenRouterInput(sent,parameters,capabilities);
       return this.json('openrouter', input.kind === 'image' ? '/images' : '/videos', 'POST', body, signal);
     }
     if (input.provider === 'vidlab') {
       const model = await this.vidlabModel(input);
       buildVidLabInput(model, stoodIn(input)); // Confere tudo antes de enviar arquivos.
-      const [references, videos] = await Promise.all([this.upload(input.references, reference => this.vidlabReference(reference, signal)), this.videos(input, describeVidLab(model).capabilities?.videoReferences, openVideo, (mime, bytes) => this.vidlabUpload(mime, bytes, signal))]);
-      return vidLabResult(await this.json('vidlab', '/generations', 'POST', buildVidLabInput(model, { ...input, references, videos }), signal, true, { 'Idempotency-Key': id }));
+      const [references, media] = await Promise.all([this.upload(input.references, reference => this.vidlabReference(reference, signal)), this.media(input, describeVidLab(model).capabilities, open, (mime, bytes) => this.vidlabUpload(mime, bytes, signal))]);
+      return vidLabResult(await this.json('vidlab', '/generations', 'POST', buildVidLabInput(model, { ...input, references, ...media }), signal, true, { 'Idempotency-Key': id }));
     }
     if (input.provider === 'magnific') {
       if (input.references.some(reference => reference.startsWith('data:') && imageBytes(reference).bytes.length > 10_000_000)) throw new HttpError(400, 'O Magnific aceita referências de até 10 MB.', 'invalid_reference');
       const model = selectMagnific(input.model, input.kind);
-      return magnificCreation(await this.json('magnific', magnificPath(model), 'POST', buildMagnificInput(model, input), signal));
+      buildMagnificInput(model, stoodIn(input)); // Confere tudo antes de enviar arquivos.
+      // Cabe dentro do pedido até 10 MB; maior que isso vai por link.
+      const media = await this.media(input, magnificModels(input.kind).models.find(item => item.id === model.id)?.capabilities, open, async (mime, bytes) => bytes.length <= 10_000_000 ? asData(mime, bytes) : this.publicLink(mime, bytes, signal));
+      return magnificCreation(await this.json('magnific', magnificPath(model), 'POST', buildMagnificInput(model, { ...input, ...media }), signal));
     }
     const catalog=await this.higgsfield.entries();
-    const model=selectHiggsfield(catalog.entries,input.model,input.kind,input.references.length,input.videos?.length,mentionsIn(input.prompt).length>0);
+    const model=selectHiggsfield(catalog.entries,input.model,input.kind,input.references.length,input.videos?.length,mentionsIn(input.prompt).length>0,input.audios?.length);
     buildHiggsfieldInput(model,stoodIn(input)); // Validate structure before uploading; local files become public URLs.
-    const [publicReferences,videos]=await Promise.all([this.upload(input.references,reference=>this.higgsfieldReference(reference,signal)),this.videos(input,describeHiggsfield(model).capabilities.videoReferences,openVideo,(mime,bytes)=>this.higgsfieldUpload(mime,bytes,signal))]);
-    const body=buildHiggsfieldInput(model,{...input,references:publicReferences,videos});
+    const [publicReferences,media]=await Promise.all([this.upload(input.references,reference=>this.higgsfieldReference(reference,signal)),this.media(input,describeHiggsfield(model).capabilities as CatalogModel['capabilities'],open,(mime,bytes)=>this.higgsfieldUpload(mime,bytes,signal))]);
+    const body=buildHiggsfieldInput(model,{...input,references:publicReferences,...media});
     return this.json('higgsfield', `/${model.id}`, 'POST', body, signal);
   }
 
@@ -243,7 +267,7 @@ export class Providers {
   estimate(input: GenerationRequest): Promise<Cost | null> {
     // A mesma pergunta vem de várias telas ao mesmo tempo: guarda por alguns minutos para não bater no limite do provedor.
     const { provider, kind, model, aspectRatio, resolution, duration, generateAudio, count, videoSeconds } = input;
-    const key = JSON.stringify([this.configured(provider), provider, kind, model, aspectRatio, resolution, duration, generateAudio, count, videoSeconds, input.references.map(item => item.startsWith('https://')), input.videos?.length, mentionsIn(input.prompt).length > 0]);
+    const key = JSON.stringify([this.configured(provider), provider, kind, model, aspectRatio, resolution, duration, generateAudio, count, videoSeconds, input.references.map(item => item.startsWith('https://')), input.videos?.map(item => item.startsWith('https://')), input.audios?.map(item => item.startsWith('https://')), mentionsIn(input.prompt).length > 0]);
     const known = this.quotes.get(key);
     if (known && known.expires > Date.now()) return known.cost;
     const cost = this.quote(input);
@@ -263,13 +287,16 @@ export class Providers {
   waits = [1500, 4000, 8000];
   private async quote(input: GenerationRequest): Promise<Cost | null> {
     if (input.kind === 'motion') return null;
-    if (input.videos?.length && input.provider !== 'vidlab' && input.provider !== 'higgsfield') throw new HttpError(400, NO_VIDEO, 'unsupported_references');
     if (input.provider === 'vidlab') return vidLabCost(await this.price('vidlab', '/estimate', buildVidLabInput(await this.vidlabModel(input), stoodIn(input)), false));
     if (input.provider === 'magnific') {
-      const model = selectMagnific(input.model, input.kind), path = magnificPath(model), body = buildMagnificInput(model, { ...input, references: input.references.map(standIn) });
-      if (input.references.every(reference => reference.startsWith('https://'))) return magnificCost(await this.price('magnific', `${path}?dry_run=true`, body));
+      const model = selectMagnific(input.model, input.kind), path = magnificPath(model), body = buildMagnificInput(model, stoodIn(input));
+      if ([...input.references, ...input.videos ?? [], ...input.audios ?? []].every(reference => reference.startsWith('https://'))) return magnificCost(await this.price('magnific', `${path}?dry_run=true`, body));
       if (!this.magnificPrices || this.magnificPrices.expires < Date.now()) this.magnificPrices = { expires: Date.now() + 600_000, table: await this.price('magnific', '/v2/credit-prices') };
-      return magnificTablePrice(this.magnificPrices.table, path, body);
+      const films = input.videos?.length, perSecond = films && /^(?:wan-3|minimax-video-3)/.test(model.id);
+      // Nestes, os segundos do vídeo de referência entram na conta, até 15.
+      if (perSecond && !input.videoSeconds) throw new HttpError(422, 'O preço depende da duração do vídeo de referência, que ainda não foi lida.', 'price_needs_length');
+      const cost = magnificTablePrice(this.magnificPrices.table, path, perSecond ? { ...body, duration: Number(body.duration) + Math.min(15, Math.ceil(input.videoSeconds!)) } : body);
+      return cost && films ? { ...cost, estimated: true } : cost;
     }
     if (input.provider === 'openrouter') {
       if (input.kind === 'image') {
@@ -277,7 +304,8 @@ export class Providers {
         if (!cost) throw byUsage('OpenRouter');
         return cost;
       }
-      await this.models('openrouter', 'video');
+      const entry = (await this.models('openrouter', 'video')).models.find(model => model.id === input.model);
+      if (input.videos?.length || input.audios?.length) buildOpenRouterInput(stoodIn(input), this.openRouterParameters.get(`video:${input.model}`), entry?.capabilities as Parameters<typeof buildOpenRouterInput>[2]);
       const table = this.openRouterPrices.get(`video:${input.model}`);
       if (!table) throw new HttpError(503, 'O OpenRouter não informou os preços agora. Tente de novo em instantes.', 'price_unavailable');
       const cost = openRouterVideoCost(table, input);
@@ -285,7 +313,7 @@ export class Providers {
       return cost;
     }
     const catalog = await this.higgsfield.entries();
-    const model = selectHiggsfield(catalog.entries, input.model, input.kind, input.references.length, input.videos?.length, mentionsIn(input.prompt).length > 0);
+    const model = selectHiggsfield(catalog.entries, input.model, input.kind, input.references.length, input.videos?.length, mentionsIn(input.prompt).length > 0, input.audios?.length);
     const body = buildHiggsfieldInput(model, stoodIn(input));
     return higgsfieldCost(await this.price('higgsfield', `/estimate/${model.id}`, body), body, input.videoSeconds);
   }

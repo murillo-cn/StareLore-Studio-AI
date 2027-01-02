@@ -8,23 +8,28 @@ export type AssistantId = typeof ASSISTANT_IDS[number];
 export const ASSISTANT_NAMES: Record<AssistantId, string> = { claude: 'Claude', gpt: 'GPT' };
 /** Vídeos que servem de referência. Sem isto, o modelo só lê texto e imagem. */
 export interface VideoLimits { max: number; /** O modelo só funciona a partir de um vídeo. */ min?: number; types?: string[]; mb?: number; minSeconds?: number; maxSeconds?: number; totalSeconds?: number }
+/** Áudios que servem de referência: voz, música ou som para o vídeo seguir. */
+export interface AudioLimits extends VideoLimits { /** O som só vale junto de uma imagem ou de um vídeo. */ needsVisual?: boolean }
 export type CatalogModel = {
   id: string; name: string; provider: ModelProvider; kind: string;
   canonicalId?: string; supported?: boolean; unavailableReason?: string;
   capabilities?: {
-    requiredInputs?: string[]; referenceFields?: string[]; videoReferences?: VideoLimits;
+    requiredInputs?: string[]; referenceFields?: string[]; videoReferences?: VideoLimits; audioReferences?: AudioLimits;
     aspectRatios?: string[]; resolutions?: string[]; counts?: number[]; durations?: (number | string)[]; durationRange?: { min?: number; max?: number; step?: number };
+    /** O modelo gera som; para som de entrada, `audioReferences`. */
     audio?: boolean;
     defaults?: { generateAudio?: boolean; aspectRatio?: string; resolution?: string; count?: number; duration?: number };
   };
 };
 /** O que falta para este modelo rodar com as referências que já estão no pedido. */
-export function missingInput(model: Pick<CatalogModel, 'capabilities'> | undefined, references: number, videos: number): 'image' | 'video' | undefined {
-  const caps = model?.capabilities, film = caps?.videoReferences;
+export function missingInput(model: Pick<CatalogModel, 'capabilities'> | undefined, references: number, videos: number, audios = 0): 'image' | 'video' | 'audio' | 'visual' | undefined {
+  const caps = model?.capabilities, film = caps?.videoReferences, sound = caps?.audioReferences;
   if ((film?.min ?? 0) > videos) return 'video';
   const image = (caps?.requiredInputs ?? []).some(input => caps?.referenceFields?.includes(input));
   // Sem vídeo obrigatório, um vídeo de referência serve no lugar da imagem.
-  return image && !references && !(videos && film && !film.min) ? 'image' : undefined;
+  if (image && !references && !(videos && film && !film.min) && !(audios && sound && !sound.needsVisual)) return 'image';
+  if ((sound?.min ?? 0) > audios) return 'audio';
+  return audios && sound?.needsVisual && !references && !videos ? 'visual' : undefined;
 }
 export type ModelGroup = { key: string; model: CatalogModel; routes: CatalogModel[] };
 
@@ -115,9 +120,9 @@ export function modelDisplayName(id: string): string {
 
 const FALLBACKS: Record<string, string[]> = { image: ['Nano Banana 3', 'Seedream 5.5', 'Seedream 5.0 Pro', 'Seedream 4.5'], video: ['Seedance 2.5', 'Seedance 2.0', 'Kling 3.0'] };
 /** O mesmo modelo em outro provedor. Se ele não o tiver, um equivalente conhecido. */
-export function modelOn(models: CatalogModel[], provider: ModelProvider, kind: string, current: CatalogModel | undefined, references: number, videos = 0): { model: CatalogModel; same: boolean } | undefined {
-  const usable = groupModels(models.filter(model => model.provider === provider && model.kind === kind && (!videos || (model.capabilities?.videoReferences?.max ?? 0) >= videos)), undefined, references + videos > 0)
-    .filter(({ model }) => model.supported !== false && (!references || model.capabilities?.referenceFields?.length !== 0) && !missingInput(model, references, videos));
+export function modelOn(models: CatalogModel[], provider: ModelProvider, kind: string, current: CatalogModel | undefined, references: number, videos = 0, audios = 0): { model: CatalogModel; same: boolean } | undefined {
+  const usable = groupModels(models.filter(model => model.provider === provider && model.kind === kind && (!videos || (model.capabilities?.videoReferences?.max ?? 0) >= videos) && (!audios || (model.capabilities?.audioReferences?.max ?? 0) >= audios)), undefined, references + videos + audios > 0)
+    .filter(({ model }) => model.supported !== false && (!references || model.capabilities?.referenceFields?.length !== 0) && (!missingInput(model, references, videos, audios) || missingInput(model, references, videos, audios) === 'visual'));
   // Da família SOUL, o V2 é o que mais se parece e recebe imagem pela API.
   const similar = /^soul\b/i.test(current?.canonicalId ?? '') ? ['SOUL V2'] : [];
   const keys = [...(current ? [canonicalModelKey(current)] : []), ...[...similar, ...FALLBACKS[kind]].map(name => canonicalModelKey({ id: '', name, kind }))];

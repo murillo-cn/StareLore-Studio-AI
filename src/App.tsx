@@ -9,6 +9,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { CanvasNode, NodeKind, Project, ReviewStatus, SpacePage } from '../shared/project';
 import { duplicateNodes, FIRST_PAGE, groupNodes, moveToPage, nodesOnPage, onPage, pageOf, removeNodes, removePage, setPages, ungroupNodes } from '../shared/pages';
 import { align, arrange, freeShift, moveUnits, readingOrder, withFrames, type Align, type Arrange, type Box } from './features/canvas/arrange';
+import { promptOf } from '../shared/prompt';
 import { SpaceCosts } from './features/canvas/SpaceCosts';
 import { RunDialog } from './features/canvas/RunDialog';
 import type { PageActions } from './features/canvas/PagesPanel';
@@ -34,6 +35,7 @@ import { useGeneration } from './lib/useGeneration';
 import { api, downloadFile } from './lib/api';
 import { uploadFile } from './features/studio/studioApi';
 import { loadModelCatalog, type ProviderSettings } from './lib/modelCatalog';
+import { AUDIO_ACCEPT, isAudioUrl, isVideoUrl } from './lib/videoLength';
 import { PROVIDER_NAMES, missingInput, modelSettings, type CatalogModel, type ModelProvider } from '../shared/modelCatalog';
 import { ModelCatalogContext } from './lib/modelCatalog-context';
 import { restoreProjectArchive } from './lib/projectArchives';
@@ -142,7 +144,7 @@ export default function App() {
         if (entry) setCatalogModels(models => [...models.filter(item => item.id !== entry.id || item.provider !== entry.provider), entry]);
     };
     const startGeneration = async (node: CanvasNode) => {
-        if (!node.prompt.trim()) { setToast(t('Adicione um prompt.')); return; }
+        if (!promptOf(project, node)) { setToast(t('Adicione um prompt.')); return; }
         try {
             const settings = await api<ProviderSettings>('/settings');
             if (!settings.providers[node.provider]?.configured) { setSettingsProvider(node.provider); setSettingsTab('providers'); setSettingsOpen(true); setToast(t('Conecte {provider} para gerar com este modelo.', { provider: PROVIDER_NAMES[node.provider] })); return; }
@@ -179,7 +181,7 @@ export default function App() {
         void navigator.clipboard.writeText(value).then(() => setToast(t("Copiado."))).catch(() => setToast(t("Não foi possível copiar.")));
         return;
     } if (action === 'variation') {
-        const variation = placeNode({ ...createNode('image'), prompt: node.prompt, title: t('{title} · variação', { title: node.title }) }, pageNodes, id);
+        const variation = placeNode({ ...createNode('image'), prompt: promptOf(project, node), title: t('{title} · variação', { title: node.title }) }, pageNodes, id);
         update(p => ({ ...p, nodes: [...p.nodes, onPage(p, variation, pageId)], edges: [...p.edges, { id: crypto.randomUUID(), source: id, target: variation.id }] }));
         setSelected(variation.id);
         setInspected(variation.id);
@@ -255,7 +257,7 @@ export default function App() {
             files.forEach((node, index) => setTimeout(() => { const anchor = document.createElement('a'); anchor.href = node.media!; anchor.download = node.title; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; anchor.click(); }, index * 350));
         } else if (name === 'run') setRunning(nodes.filter(canRun).map(node => node.id));
     };
-    const canRun = (node: CanvasNode) => (node.kind === 'image' || node.kind === 'video') && !node.generatedFrom && !!node.prompt.trim() && (states[node.id]?.generationStatus ?? node.generationStatus) !== 'running';
+    const canRun = (node: CanvasNode) => (node.kind === 'image' || node.kind === 'video') && !node.generatedFrom && !!promptOf(project, node) && (states[node.id]?.generationStatus ?? node.generationStatus) !== 'running';
     const runMany = async (nodes: CanvasNode[]) => { setRunning([]); if (nodes.length > AT_ONCE) setToast(t('Gerando quatro por vez. Deixe este Space aberto até o fim.')); const queue = [...nodes]; await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let node = queue.shift(); node; node = queue.shift()) await startGeneration(node); })); };
     const newPage = (): SpacePage => { let number = pages.length + 1; while (pages.some(page => page.name === t('Página {number}', { number }))) number++; return { id: crypto.randomUUID(), name: t('Página {number}', { number }) }; };
     const pageActions: PageActions = {
@@ -302,15 +304,16 @@ export default function App() {
         if (targetId && !target)
             throw new Error(t("Este nó não está mais no canvas."));
         for (const file of Array.from(files).slice(0, 12)) {
-            if (!/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/.test(file.type)) {
-                errors.push(t("Use imagens PNG, JPG, WebP, GIF ou vídeos MP4 e WebM."));
+            const sound = isAudioUrl(file.name), film = !sound && isVideoUrl(file.name);
+            if (!sound && !film && !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
+                errors.push(t("Use imagens PNG, JPG, WebP e GIF, vídeos MP4, MOV e WebM ou áudios MP3, WAV, M4A, OGG, AAC e FLAC."));
                 continue;
             }
             try {
                 // Vai para Referencias do projeto; o canvas guarda só o endereço.
                 const media = (await uploadFile(project.id, file, 'Referencias')).url;
-                const kind = file.type.startsWith('video') ? 'video' : 'reference';
-                const node = { ...newNode(kind, 0, 0), title: importedMediaName(file.name, t('Imagem colada')), media };
+                const kind = film ? 'video' : 'reference';
+                const node = { ...newNode(kind, 0, 0), title: importedMediaName(file.name, t('Imagem colada')), media, ...(sound ? { width: 320 } : {}) };
                 created.push(node);
             }
             catch (error) {
@@ -409,7 +412,7 @@ export default function App() {
  {previewNode && <MediaPreview key={`${previewNode.id}:${previewNode.media ?? previewNode.artwork ?? ""}`} node={previewNode} onClose={() => setPreview(null)}/>}
  <Modal open={!!historyNode} onOpenChange={o => !o && setHistoryNode(null)} title={t("Histórico")}>{(project.nodes.find(n => n.id === historyNode)?.outputs ?? []).length ? <div className="library-grid">{project.nodes.find(n => n.id === historyNode)?.outputs?.map((url, i) => <a href={url} target="_blank" rel="noopener noreferrer" key={url}>{t("Resultado")} {i + 1}</a>)}</div> : <p className="muted" style={{ fontSize: 13 }}>{t("Nenhum resultado gerado.")}</p>}</Modal><Modal open={rename} onOpenChange={setRename} title={t("Nome do seu projeto")}><form className="form-stack" onSubmit={e => { e.preventDefault(); setRename(false); }}><input aria-label={t("Nome do projeto")} className="text-input" maxLength={120} value={project.name} onChange={e => update(p => ({ ...p, name: e.target.value }))}/><button className="button primary">{t("Salvar nome")}</button></form></Modal>
  <Modal open={help} onOpenChange={setHelp} title={t("Atalhos de teclado")}><div className="keyboard-list"><span>{t("Desfazer")}</span><kbd>⌘ Z</kbd><span>{t("Refazer")}</span><kbd>⌘ ⇧ Z</kbd><span>{t("Duplicar nó")}</span><kbd>⌘ D</kbd><span>{t('Selecionar vários')}</span><kbd>{t('arrastar no fundo')}</kbd><span>{t('Somar à seleção')}</span><kbd>⇧ + {t('clique')}</kbd><span>{t('Selecionar tudo')}</span><kbd>⌘ A</kbd><span>{t('Agrupar')}</span><kbd>⌘ G</kbd><span>{t('Desagrupar')}</span><kbd>⌘ ⇧ G</kbd><span>{t('Ligar em sequência')}</span><kbd>⇧ L</kbd><span>{t('Mover o canvas')}</span><kbd>{t('Espaço + arrastar')}</kbd><span>{t("Excluir nó")}</span><kbd>Delete</kbd><span>{t("Ajustar zoom")}</span><kbd>⌘ + scroll</kbd><span>{t("Desselecionar")}</span><kbd>Esc</kbd></div></Modal>
- <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple hidden onChange={e => { void upload(e.target.files, uploadPlace.current.targetId, uploadPlace.current.point).catch(error => setToast(error.message)); e.target.value = ''; }}/><input ref={importRef} type="file" accept=".onun,.zip,.json,.onun.json" hidden onChange={e => { void importProject(e.target.files?.[0]); e.target.value = ''; }}/>
+ <input ref={inputRef} type="file" accept={`image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm,.mov,${AUDIO_ACCEPT}`} multiple hidden onChange={e => { void upload(e.target.files, uploadPlace.current.targetId, uploadPlace.current.point).catch(error => setToast(error.message)); e.target.value = ''; }}/><input ref={importRef} type="file" accept=".onun,.zip,.json,.onun.json" hidden onChange={e => { void importProject(e.target.files?.[0]); e.target.value = ''; }}/>
  {saveError && <div className="save-error" role="alert">{t(saveError)}<button onClick={() => downloadFile(`${project.name}.onun.json`, JSON.stringify(project, null, 2))}>{t("Exportar rascunho")}</button></div>}
  {toast && <div className="toast" role="status">{toast}<IconButton icon="close" label={t("Fechar aviso")} onClick={() => setToast('')}/></div>}
  {tourOpen&&<GuidedTour onClose={closeTour} onPrepare={prepareTour} hasExamples={mode!=='motion'&&!!(tourExamples.nodes.length||tourExamples.edges.length)}/>}

@@ -1,6 +1,7 @@
 import {useCallback,useLayoutEffect,useRef,useState} from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type {CanvasNode} from '../../shared/project';
+import {isAudioUrl} from '../lib/videoLength';
 import {Artwork} from '../features/canvas/Artwork';
 import {Icon} from './Icon';
 import {IconButton} from './ui';
@@ -14,7 +15,7 @@ export function MediaPreview({node,onClose}:{node:CanvasNode;onClose:()=>void}){
  const viewportRef=useRef<HTMLDivElement>(null);
  const center=useRef({x:.5,y:.5});
  const[viewport,setViewport]=useState({width:800,height:600});
- const[size,setSize]=useState(node.media?{width:1600,height:900}:{width:node.width,height:node.artwork?artworkHeight[node.artwork]:300});
+ const[size,setSize]=useState(node.media?isAudioUrl(node.media)?{width:460,height:140}:{width:1600,height:900}:{width:node.width,height:node.artwork?artworkHeight[node.artwork]:300});
  const[zoom,setZoom]=useState(1);
  const[failed,setFailed]=useState(false);
  const fit=Math.max(.01,Math.min(Math.max(1,viewport.width-64)/size.width,Math.max(1,viewport.height-64)/size.height));
@@ -53,7 +54,7 @@ export function MediaPreview({node,onClose}:{node:CanvasNode;onClose:()=>void}){
    <div className="media-preview-viewport" ref={viewportRef} tabIndex={0} role="region" aria-label={t("Área de visualização")}>
     <div className="media-preview-surface" style={{width:Math.max(viewport.width,width+64),height:Math.max(viewport.height,height+64)}}>
      {failed?<div className="media-preview-error" role="alert"><Icon name={node.kind==='video'?'video':'image'} size={30}/><span>{node.kind==='video'?t("Vídeo indisponível"):t("Imagem indisponível")}</span></div>:<div className="media-preview-frame" style={{width,height}}>
-      {node.media?(node.kind==='video'?<video src={node.media} controls preload="metadata" aria-label={node.title} onLoadedMetadata={event=>{const video=event.currentTarget;if(video.videoWidth&&video.videoHeight)setSize({width:video.videoWidth,height:video.videoHeight});}} onError={()=>setFailed(true)}/>:<img src={node.media} alt={node.title} draggable={false} onLoad={event=>setSize({width:event.currentTarget.naturalWidth||1,height:event.currentTarget.naturalHeight||1})} onError={()=>setFailed(true)}/>):<div className="media-preview-artwork" style={{width:size.width,height:size.height,transform:`scale(${scale})`}}>{node.kind==='text'?<div className="media-preview-note">{node.prompt}</div>:<Artwork node={node}/>}</div>}
+      {node.media?(isAudioUrl(node.media)?<Artwork node={node}/>:node.kind==='video'?<video src={node.media} controls preload="metadata" aria-label={node.title} onLoadedMetadata={event=>{const video=event.currentTarget;if(video.videoWidth&&video.videoHeight)setSize({width:video.videoWidth,height:video.videoHeight});}} onError={()=>setFailed(true)}/>:<img src={node.media} alt={node.title} draggable={false} onLoad={event=>setSize({width:event.currentTarget.naturalWidth||1,height:event.currentTarget.naturalHeight||1})} onError={()=>setFailed(true)}/>):<div className="media-preview-artwork" style={{width:size.width,height:size.height,transform:`scale(${scale})`}}>{node.kind==='text'?<div className="media-preview-note">{node.prompt}</div>:<Artwork node={node}/>}</div>}
      </div>}
     </div>
    </div>

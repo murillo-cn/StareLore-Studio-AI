@@ -1,5 +1,5 @@
 import type { Cost } from '../shared/studio.js';
-import type { CatalogModel, VideoLimits } from '../shared/modelCatalog.js';
+import type { AudioLimits, CatalogModel, VideoLimits } from '../shared/modelCatalog.js';
 import type { GenerationRequest } from './providers.js';
 import { mentionsIn, writeMentions } from '../shared/mentions.js';
 import { HttpError } from './errors.js';
@@ -9,28 +9,31 @@ const record = (value: unknown): Json => value && typeof value === 'object' && !
 const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const invalid = (message: string, code = 'invalid_model_input'): never => { throw new HttpError(400, message, code); };
-export type VidLabModel = { id: string; name: string; kind: 'image' | 'video'; params: Json };
+export type VidLabModel = { id: string; name: string; kind: 'image' | 'video'; params: Json; limits?: unknown };
 
 export function readVidLab(payload: Json): VidLabModel[] {
   if (!Array.isArray(payload.data)) throw new Error('Missing model catalog');
-  return payload.data.map(record).filter(item => typeof item.id === 'string' && (item.kind === 'image' || item.kind === 'video')).map(item => ({ id: String(item.id), name: String(item.name ?? item.id), kind: item.kind as 'image' | 'video', params: record(item.params) }));
+  return payload.data.map(record).filter(item => typeof item.id === 'string' && (item.kind === 'image' || item.kind === 'video')).map(item => ({ id: String(item.id), name: String(item.name ?? item.id), kind: item.kind as 'image' | 'video', params: record(item.params), ...(item.limits === undefined ? {} : { limits: item.limits }) }));
 }
 
-/** `videos` recebe vários; alguns modelos só têm `video`, um arquivo. */
-function videoLimits(params: Json): VideoLimits | undefined {
-  if (!params.videos && !params.video) return undefined;
-  const field = record(params.videos ?? params.video), file = record(field.file), seconds = record(file.seconds), types = strings(file.types);
-  return { max: params.videos ? number(field.max) ?? 1 : 1, mb: number(file.mb) ?? 100, ...(types.length ? { types } : {}), ...(number(seconds.min) === undefined ? {} : { minSeconds: number(seconds.min) }), ...(number(seconds.max) === undefined ? {} : { maxSeconds: number(seconds.max) }), ...(number(seconds.total) === undefined ? {} : { totalSeconds: number(seconds.total) }) };
+/** `videos` e `audios` recebem vários; alguns modelos só têm `video` ou `audio`, um arquivo. */
+function mediaLimits(params: Json, one: 'video' | 'audio'): VideoLimits | undefined {
+  const many = `${one}s`;
+  if (!params[many] && !params[one]) return undefined;
+  const field = record(params[many] ?? params[one]), file = record(field.file), seconds = record(file.seconds), types = strings(file.types);
+  return { max: params[many] ? number(field.max) ?? 1 : 1, ...(record(params[one]).required === true || record(params[many]).required === true ? { min: 1 } : {}), mb: number(file.mb) ?? (one === 'video' ? 100 : 15), ...(types.length ? { types } : {}), ...(number(seconds.min) === undefined ? {} : { minSeconds: number(seconds.min) }), ...(number(seconds.max) === undefined ? {} : { maxSeconds: number(seconds.max) }), ...(number(seconds.total) === undefined ? {} : { totalSeconds: number(seconds.total) }) };
 }
+/** Regra publicada em `limits`: neste modelo o som não vale sozinho. */
+const soundNeedsVisual = (limits: unknown) => Array.isArray(limits) && limits.map(record).some(limit => { const when = record(limit.when), then = record(limit.then); return number(record(when.audios).min) !== undefined && number(record(then.audios).max) === 0 && number(record(when.images).max) === 0; });
 export function describeVidLab(model: VidLabModel): CatalogModel {
   const { params, kind } = model, values = (key: string) => strings(record(params[key]).values), duration = record(params.duration);
-  const required = Object.keys(params).filter(key => record(params[key]).required === true), other = required.filter(key => !['prompt', 'images', 'duration'].includes(key));
+  const required = Object.keys(params).filter(key => record(params[key]).required === true), other = required.filter(key => !['prompt', 'images', 'duration', 'aspect_ratio', ...(kind === 'video' ? ['video', 'videos', 'audio', 'audios'] : [])].includes(key));
   const durations = Array.isArray(duration.values) ? duration.values.map(Number).filter(Number.isFinite) : [], sound = record(params.generate_audio).values, audio = Array.isArray(sound) && sound.length > 1;
-  const videos = kind === 'video' ? videoLimits(params) : undefined, supported = !other.length && 'prompt' in params, resolutions = values('resolution');
+  const videos = kind === 'video' ? mediaLimits(params, 'video') : undefined, sounds = kind === 'video' ? mediaLimits(params, 'audio') : undefined, audios: AudioLimits | undefined = sounds && { ...sounds, ...(soundNeedsVisual(model.limits) ? { needsVisual: true } : {}) }, supported = !other.length && 'prompt' in params, resolutions = values('resolution');
   return {
     id: model.id, name: model.name, canonicalId: model.name, provider: 'vidlab', kind, supported, ...(supported ? {} : { unavailableReason: 'Este fluxo exige entradas que o editor ainda não oferece.' }),
     capabilities: {
-      requiredInputs: required.includes('images') ? ['images'] : [], referenceFields: params.images ? ['images'] : [], ...(videos ? { videoReferences: videos } : {}), aspectRatios: values('aspect_ratio').filter(value => /^\d{1,2}:\d{1,2}$/.test(value)), resolutions, counts: [1],
+      requiredInputs: required.includes('images') ? ['images'] : [], referenceFields: params.images ? ['images'] : [], ...(videos ? { videoReferences: videos } : {}), ...(audios ? { audioReferences: audios } : {}), aspectRatios: values('aspect_ratio').filter(value => /^\d{1,2}:\d{1,2}$/.test(value)), resolutions, counts: [1],
       ...(kind === 'video' ? { durations, ...(number(duration.min) !== undefined && number(duration.max) !== undefined ? { durationRange: { min: number(duration.min), max: number(duration.max), step: 1 } } : {}), audio } : {}),
       defaults: { ...(resolutions.includes('720p') ? { resolution: '720p' } : {}), ...(audio ? { generateAudio: true } : {}), ...(kind === 'video' && durations.includes(5) || (number(duration.min) ?? 99) <= 5 ? { duration: 5 } : {}) },
     },
@@ -56,17 +59,27 @@ export function buildVidLabInput(model: VidLabModel, input: GenerationRequest) {
     if (!limits) invalid('Este modelo não aceita vídeo de referência.', 'unsupported_references');
     if (videos.length > limits!.max) invalid(`Este modelo aceita no máximo ${limits!.max} ${limits!.max === 1 ? 'vídeo' : 'vídeos'} de referência.`, 'unsupported_references');
     if (params.videos) body.videos = videos; else body.video = videos[0];
+    // O Kling Omni não gera som quando parte de um vídeo e recusa o pedido com som ligado.
+    if (body.generate_audio && Array.isArray(model.limits) && model.limits.map(record).some(limit => { const when = record(limit.when), off = record(limit.then).generate_audio; return Object.keys(when).length === 1 && Array.isArray(when.video) && when.video[0] === true && Array.isArray(off) && off[0] === false; })) body.generate_audio = false;
     // Sem isto o preço supõe que cada vídeo dura o mesmo que o resultado.
     if (input.videoSeconds && strings(record(params.extra).keys).includes('video_seconds')) body.extra = { video_seconds: Math.ceil(input.videoSeconds) };
   }
+  else if (limits?.min) invalid('Este modelo parte de um vídeo. Adicione um vídeo de referência.', 'missing_references');
+  const audios = input.audios ?? [], sound = caps.audioReferences;
+  if (audios.length) {
+    if (!sound) invalid('Este modelo não aceita áudio de referência.', 'unsupported_references');
+    if (audios.length > sound!.max) invalid(`Este modelo aceita no máximo ${sound!.max} ${sound!.max === 1 ? 'áudio' : 'áudios'} de referência.`, 'unsupported_references');
+    if (sound!.needsVisual && !videos.length && !input.references.length) invalid('Neste modelo o áudio precisa de uma imagem ou de um vídeo junto.', 'missing_references');
+    if (params.audios) body.audios = audios; else body.audio = audios[0];
+  } else if (sound?.min) invalid('Este modelo parte de um áudio. Adicione um áudio de referência.', 'missing_references');
   const count = input.references.length, max = number(record(params.images).max) ?? 16;
   if (!count) { if (caps.requiredInputs!.length) invalid('Conecte uma referência de imagem para usar este modelo.', 'missing_references'); return { model: model.id, input: body }; }
   if (!params.images) invalid('Este modelo não aceita referências de imagem.', 'unsupported_references');
   if (count <= max) {
     body.images = input.references;
-    const modes = strings(record(params.image_mode).values), mode = count === 1 && !videos.length && !mentionsIn(input.prompt).length ? 'first_frame' : 'reference';
+    const modes = strings(record(params.image_mode).values), mode = count === 1 && !videos.length && !audios.length && !mentionsIn(input.prompt).length ? 'first_frame' : 'reference';
     if (modes.includes(mode)) body.image_mode = mode;
-  } else if (count === 2 && max === 1 && params.end_image && !videos.length) { body.images = [input.references[0]]; body.end_image = input.references[1]; }
+  } else if (count === 2 && max === 1 && params.end_image && !videos.length && !audios.length) { body.images = [input.references[0]]; body.end_image = input.references[1]; }
   else invalid(`Este modelo aceita no máximo ${max} ${max === 1 ? 'referência' : 'referências'}.`, 'unsupported_references');
   return { model: model.id, input: body };
 }

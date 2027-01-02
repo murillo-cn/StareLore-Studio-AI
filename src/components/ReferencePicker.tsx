@@ -1,6 +1,7 @@
 import {t} from '../lib/i18n';
 import {useRef,useState} from 'react';
 import type {CanvasNode,Project} from '../../shared/project';
+import {AUDIO_ACCEPT,isAudioUrl} from '../lib/videoLength';
 import {Artwork} from '../features/canvas/Artwork';
 import {Icon} from './Icon';
 import {Modal} from './ui';
@@ -31,13 +32,13 @@ export function ReferencePicker({project,target,onClose,onToggle,onImport}:Props
   <div className="reference-picker">
    <div className="reference-picker-tools"><label className="reference-picker-search"><Icon name="search" size={17}/><input aria-label={t("Pesquisar referências")} placeholder={t("Pesquisar no canvas")} value={search} onChange={event=>setSearch(event.target.value)}/></label><button className="button reference-picker-upload" onClick={()=>input.current?.click()} disabled={importing}><Icon name={importing?'clock':'upload'} size={16}/>{importing?t("Carregando…"):t("Carregar")}</button></div>
    <div className="reference-picker-grid" aria-label={t("Nós disponíveis como referências")}>{nodes.map(node=><button type="button" className={`reference-picker-item ${connected.has(node.id)?'is-connected':''}`} key={node.id} aria-pressed={connected.has(node.id)} aria-label={node.title} onClick={()=>onToggle(node.id)}>
-    <span className="reference-picker-art">{node.media?(node.kind==='video'?<video src={node.media} preload="metadata" muted/>:<img src={node.media} alt="" draggable={false}/>):node.kind==='text'?<span className="reference-picker-text"><Icon name="text" size={28}/><span>{node.prompt||node.title}</span></span>:<Artwork node={node}/>}</span>
+    <span className="reference-picker-art">{node.media?(isAudioUrl(node.media)?<Icon name="volume" size={28}/>:node.kind==='video'?<video src={node.media} preload="metadata" muted/>:<img src={node.media} alt="" draggable={false}/>):node.kind==='text'?<span className="reference-picker-text"><Icon name="text" size={28}/><span>{node.prompt||node.title}</span></span>:<Artwork node={node}/>}</span>
     <span className="reference-picker-item-footer"><span>{node.title}</span><span className="reference-picker-check" aria-hidden="true">{connected.has(node.id)&&<Icon name="check" size={12}/>}</span></span>
    </button>)}</div>
    {!nodes.length&&<div className="reference-picker-empty"><Icon name="image" size={26}/><span>{search?t("Nenhuma referência encontrada."):t("Carregue uma referência para começar.")}</span></div>}
    {error&&<p className="reference-picker-error" role="alert">{error}</p>}
    <div className="reference-picker-footer"><span>{connected.size} {connected.size===1?t("conectada"):t("conectadas")}</span><button className="button" onClick={onClose}>{t("Concluir")}</button></div>
-   <input ref={input} type="file" aria-label={t("Carregar arquivos de referência")} accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple hidden onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void importFiles(files);}}/>
+   <input ref={input} type="file" aria-label={t("Carregar arquivos de referência")} accept={`image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm,.mov,${AUDIO_ACCEPT}`} multiple hidden onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void importFiles(files);}}/>
   </div>
  </Modal>;
 }

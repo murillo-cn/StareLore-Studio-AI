@@ -36,9 +36,9 @@ export function fileMenu(file: StudioFile, folders: string[], spaces: { id: stri
   return [
     { label: 'Ver informações', value: 'info', icon: 'eye' },
     ...(file.generation ? [{ label: 'Recriar', value: 'recreate', icon: 'undo' as const }] : []),
-    ...(file.kind === 'audio' ? [] : [{ label: 'Usar como referência', value: 'reference', icon: 'link' as const }]),
+    { label: 'Usar como referência', value: 'reference', icon: 'link' as const },
     ...(image ? [{ label: 'Animar', value: 'animate', icon: 'video' as const }] : []),
-    ...(file.kind === 'audio' ? [] : spaces.length > 1 ? [{ label: 'Enviar ao Space', value: 'space', icon: 'space' as const, children: spaces.map(space => ({ label: space.name, value: `space:${space.id}` })) }] : [{ label: 'Enviar ao Space', value: `space:${spaces[0]?.id ?? file.projectId}`, icon: 'space' as const }]),
+    ...(spaces.length > 1 ? [{ label: 'Enviar ao Space', value: 'space', icon: 'space' as const, children: spaces.map(space => ({ label: space.name, value: `space:${space.id}` })) }] : [{ label: 'Enviar ao Space', value: `space:${spaces[0]?.id ?? file.projectId}`, icon: 'space' as const }]),
     { label: 'Status', value: 'status', icon: STATUS_ICON[file.status], separator: true, children: statusItems(file.status).map(item => ({ ...item, value: `status:${item.value}` })) },
     { label: file.favorite ? 'Tirar dos favoritos' : 'Favoritar', value: 'favorite', icon: 'heart' },
     { label: 'Biblioteca', value: 'library', icon: 'book', children: [...LIBRARY_KINDS.map(kind => ({ label: LIBRARY_ONE[kind], value: `library:${kind}`, selected: file.library === kind })), { label: 'Fora da Biblioteca', value: 'library:', selected: !file.library }] },

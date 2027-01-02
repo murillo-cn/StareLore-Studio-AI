@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Grid2x2, List, FolderOpen } from '@keyline-icons/react/duotone'
 import type { CanvasNode } from '../../../shared/project'
 import { Icon, type IconName } from '../../components/Icon'
+import { isAudioUrl } from '../../lib/videoLength'
 import { Artwork } from '../canvas/Artwork'
 import './library.css'
 
-type FileFilter = 'all' | 'image' | 'video' | 'motion'
+type FileFilter = 'all' | 'image' | 'video' | 'audio' | 'motion'
 interface LibraryProps {
   nodes: CanvasNode[]
   onPreview: (id: string) => void
@@ -17,6 +18,7 @@ const filters: { value: FileFilter; label: string }[] = [
   { value: 'all', label: 'Todos' },
   { value: 'image', label: 'Imagens' },
   { value: 'video', label: 'Vídeos' },
+  { value: 'audio', label: 'Áudios' },
   { value: 'motion', label: 'Motion' },
 ]
 const kinds: Record<string, { label: string; icon: IconName }> = {
@@ -24,7 +26,9 @@ const kinds: Record<string, { label: string; icon: IconName }> = {
   reference: { label: 'Imagem', icon: 'image' },
   video: { label: 'Vídeo', icon: 'video' },
   motion: { label: 'Motion', icon: 'motion' },
+  audio: { label: 'Áudio', icon: 'volume' },
 }
+const typeOf = (node: CanvasNode) => node.media && isAudioUrl(node.media) ? 'audio' : node.kind
 const searchable = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR')
 
 function FileThumbnail({ node }: { node: CanvasNode }) {
@@ -41,11 +45,11 @@ function FileThumbnail({ node }: { node: CanvasNode }) {
     observer.observe(thumbnailRef.current)
     return () => observer.disconnect()
   }, [node.artwork, node.media])
-  const kind = kinds[node.kind] || kinds.image
+  const kind = kinds[typeOf(node)] || kinds.image, sound = typeOf(node) === 'audio'
 
   return (
     <span className="file-library-thumbnail" ref={thumbnailRef}>
-      {node.media && !failed ? (
+      {node.media && !failed && !sound ? (
         node.kind === 'video' ? (
           <video src={node.media} muted playsInline preload="metadata" onError={() => setFailed(true)} aria-hidden="true" />
         ) : (
@@ -73,7 +77,7 @@ export function Library({ nodes, onPreview, onUpload }: LibraryProps) {
   const visibleFiles = useMemo(() => {
     const term = searchable(query.trim())
     return files.filter(node => {
-      const matchesKind = filter === 'all' || node.kind === filter || (filter === 'image' && node.kind === 'reference')
+      const matchesKind = filter === 'all' || typeOf(node) === filter || (filter === 'image' && typeOf(node) === 'reference')
       return matchesKind && (!term || searchable(node.title).includes(term))
     })
   }, [files, filter, query])
@@ -109,8 +113,8 @@ export function Library({ nodes, onPreview, onUpload }: LibraryProps) {
                 <button type="button" className="file-library-file" aria-label={t('Abrir {name}', { name: node.title })} onClick={() => onPreview(node.id)}>
                   <FileThumbnail key={`${node.id}-${node.media || node.artwork || ''}`} node={node} />
                   <span className="file-library-filename" title={node.title}>{node.title}</span>
-                  <span className="file-library-filetype">{t(kinds[node.kind]?.label || 'Imagem')}</span>
-                  <span className="file-library-fileformat">{node.aspectRatio || '—'}</span>
+                  <span className="file-library-filetype">{t(kinds[typeOf(node)]?.label || 'Imagem')}</span>
+                  <span className="file-library-fileformat">{typeOf(node) === 'audio' ? '—' : node.aspectRatio || '—'}</span>
                   <Icon name="arrow" size={14} className="file-library-open" />
                 </button>
               </li>

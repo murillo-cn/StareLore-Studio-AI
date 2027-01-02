@@ -93,15 +93,22 @@ export const DEFAULT_MODELS = {
   cinema: { image: 'higgsfield-ai/soul/cinema', video: 'higgsfield/cinema-studio/4.0' },
 };
 /** Seedance, Kling, Wan… têm uma rota por tipo de entrada; a certa depende de quantas referências há. */
-export function routeFor<T extends Pick<CatalogModel, 'id' | 'canonicalId' | 'supported' | 'capabilities'>>(models: T[], id: string, references: number, videos = 0, cited = false): T | undefined {
+export function routeFor<T extends Pick<CatalogModel, 'id' | 'canonicalId' | 'supported' | 'capabilities'>>(models: T[], id: string, references: number, videos = 0, cited = false, audios = 0): T | undefined {
   const current = models.find(model => model.id === id);
-  const fits = (model: T) => model.supported !== false && (!references || model.capabilities?.referenceFields?.length !== 0) && (!videos || (model.capabilities?.videoReferences?.max ?? 0) >= videos) && !missingInput(model, references, videos);
+  const fits = (model: T) => model.supported !== false && (!references || model.capabilities?.referenceFields?.length !== 0) && (!videos || (model.capabilities?.videoReferences?.max ?? 0) >= videos) && (!audios || (model.capabilities?.audioReferences?.max ?? 0) >= audios) && !missingInput(model, references, videos, audios);
   // Outra rota do mesmo modelo que aceite estas entradas: "Editar imagens", "Image to image"…
   const sibling = () => current?.canonicalId ? models.find(model => model.canonicalId === current.canonicalId && fits(model)) : undefined;
   const match = /^(.*\/)(text-to|image-to|reference-to)-(video|image)(.*)$/.exec(id);
   if (!match) return current && !fits(current) ? sibling() ?? current : current;
+  const routed = (input: string, suits: (model: T) => boolean) => models.find(item => item.id === `${match[1]}${input}-${match[3]}${match[4]}` && item.supported !== false && suits(item));
+  if (audios) {
+    // Som entra pela rota que o aceita; alguns modelos já o leem na própria rota de texto ou de imagem.
+    if (current && fits(current)) return current;
+    const routes = ['reference-to', 'image-to', 'text-to'], pick = (suits: (model: T) => boolean) => routes.map(input => routed(input, suits)).find(Boolean);
+    return pick(fits) ?? sibling() ?? pick(model => !!model.capabilities?.audioReferences) ?? current;
+  }
   const wanted = videos ? ['reference-to'] : references === 0 ? ['text-to'] : references === 1 && !cited ? ['image-to', 'reference-to'] : ['reference-to', 'image-to'];
-  for (const input of wanted) { const model = models.find(item => item.id === `${match[1]}${input}-${match[3]}${match[4]}` && item.supported !== false); if (model) return model; }
+  for (const input of wanted) { const model = routed(input, () => true); if (model) return model; }
   return current && !fits(current) ? sibling() ?? current : current;
 }
 export const STATUS = { none: { label: 'Sem status', color: '#6e7076' }, review: { label: 'Para revisar', color: '#FACC15' }, progress: { label: 'Em andamento', color: '#60A5FA' }, approved: { label: 'Aprovado', color: '#4ADE80' }, rejected: { label: 'Reprovado', color: '#f87171' } } as const;

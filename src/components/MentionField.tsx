@@ -19,7 +19,7 @@ export function MentionField({ value, onChange, media, onAdd, onKeyDown, onBlur,
     const match = area.selectionStart === area.selectionEnd ? /(?:^|[^\p{L}\p{N}_@.])@([\p{L}\p{N}]*)$/u.exec(area.value.slice(0, area.selectionStart)) : null;
     setTyped(match ? { start: area.selectionStart - match[1].length - 1, text: match[1] } : null); setActive(0);
   };
-  const count = { image: 0, video: 0 }, all = media.map(item => ({ ...item, label: mentionLabel(item.kind, ++count[item.kind]) }));
+  const count = { image: 0, video: 0, audio: 0 }, all = media.map(item => ({ ...item, label: mentionLabel(item.kind, ++count[item.kind]) }));
   const options = typed ? all.filter(item => plain(item.label.slice(1)).startsWith(plain(typed.text))) : [];
   const finished = !!typed && options.some(item => item.label.slice(1) === typed.text), open = !!typed && !finished && (options.length > 0 || !media.length && !typed.text && !!onAdd);
   const choose = (label: string) => {
@@ -39,7 +39,7 @@ export function MentionField({ value, onChange, media, onAdd, onKeyDown, onBlur,
     <textarea {...rest} ref={field} value={value} aria-autocomplete="list" aria-controls={open ? id : undefined} aria-activedescendant={open && options.length ? `${id}-${active}` : undefined}
       onChange={event => { onChange(event.target.value); read(event.target); }} onKeyDown={keys} onKeyUp={event => { if (/^(Arrow(Left|Right)|Home|End)$/.test(event.key)) read(event.currentTarget); }} onClick={event => read(event.currentTarget)} onBlur={event => { setTyped(null); onBlur?.(event); }}/>
     {open && <div className="mention-list" id={id} role="listbox" aria-label={t('Citar referência')} onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }}>
-      {options.map((item, index) => <button type="button" role="option" id={`${id}-${index}`} aria-selected={index === active} key={item.label} tabIndex={-1} onPointerEnter={() => setActive(index)} onClick={event => { event.preventDefault(); event.stopPropagation(); choose(item.label); }}>{item.kind === 'video' ? <video src={`${item.url}#t=0.1`} muted preload="metadata"/> : <img src={item.url} alt=""/>}<span>{item.label}</span></button>)}
+      {options.map((item, index) => <button type="button" role="option" id={`${id}-${index}`} aria-selected={index === active} key={item.label} tabIndex={-1} onPointerEnter={() => setActive(index)} onClick={event => { event.preventDefault(); event.stopPropagation(); choose(item.label); }}>{item.kind === 'video' ? <video src={`${item.url}#t=0.1`} muted preload="metadata"/> : item.kind === 'audio' ? <i><Icon name="volume" size={15}/></i> : <img src={item.url} alt=""/>}<span>{item.label}</span></button>)}
       {!options.length && <button type="button" tabIndex={-1} onClick={event => { event.preventDefault(); setTyped(null); onAdd!(); }}><Icon name="plus" size={14}/><span>{t('Adicionar referência')}</span></button>}
     </div>}
   </>;

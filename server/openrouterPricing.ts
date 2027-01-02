@@ -1,5 +1,6 @@
 import type { Cost } from '../shared/studio.js';
 import type { GenerationRequest } from './providers.js';
+import { editsVideo } from './openrouter.js';
 
 type Json = Record<string, unknown>;
 const record = (value: unknown): Json => value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
@@ -9,17 +10,23 @@ const PIXELS: Record<string, number> = { '480p': 864 * 480, '720p': 1280 * 720, 
 
 /** Preço de tabela. O valor cobrado de verdade chega com o resultado e substitui este. */
 export function openRouterVideoCost(skus: unknown, input: GenerationRequest): Cost | null {
-  const table = record(skus), seconds = input.duration ?? 5, quality = input.resolution.toLowerCase(), sound = input.generateAudio === false ? '_without_audio' : '_with_audio', images = input.references.length;
+  const table = record(skus), films = input.videos?.length ?? 0, seconds = films && editsVideo(input.model) ? input.videoSeconds : input.duration ?? 5, quality = input.resolution.toLowerCase(), sound = input.generateAudio === false ? '_without_audio' : '_with_audio', images = input.references.length, guided = images + films + (input.audios?.length ?? 0) > 0;
+  if (!seconds) return null;
   const value = (key: string) => { const amount = table[key] === undefined ? NaN : Number(table[key]); return Number.isFinite(amount) ? key.startsWith('cents_') ? amount / 100 : amount : undefined; };
   const first = (base: string) => [`${base}${sound}_${quality}`, `${base}${sound}`, `${base}_${quality}`, base].map(value).find(amount => amount !== undefined);
-  const extra = images * (value('cents_per_image_input') ?? value('reference_input_images') ?? value('reference_images') ?? 0);
+  // Alguns cobram também os segundos do vídeo que entra.
+  const entry = films ? [`input_video_seconds_${quality}`, 'input_video_seconds', 'video_input_seconds'].map(value).find(amount => amount !== undefined) : undefined;
+  if (entry !== undefined && !input.videoSeconds) return null;
+  const extra = (entry ?? 0) * (input.videoSeconds ?? 0) + images * (value('cents_per_image_input') ?? value('reference_input_images') ?? value('reference_images') ?? 0);
   for (const base of ['duration_seconds', 'cents_per_second_output', 'cents_per_video_output_second', 'video_output_seconds']) {
-    const rate = (images ? first(`reference_${base}`) : undefined) ?? first(base);
+    const rate = (guided ? first(`reference_${base}`) : undefined) ?? first(base);
     if (rate !== undefined) return usd(Math.max(rate * seconds, value('minimum_cents_per_generation') ?? 0) + extra);
   }
   // Tarifas com a qualidade no meio do nome (…_low_720p, …_high_720p): sem escolher o nível, vale a maior.
-  const tiers = Object.keys(table).filter(key => key.startsWith(images ? 'cents_per_second_reference_' : 'cents_per_second_output_') && key.endsWith(`_${quality}`)).map(value).filter((amount): amount is number => amount !== undefined);
+  const tiers = Object.keys(table).filter(key => key.startsWith(guided ? 'cents_per_second_reference_' : 'cents_per_second_output_') && key.endsWith(`_${quality}`)).map(value).filter((amount): amount is number => amount !== undefined);
   if (tiers.length) return usd(Math.max(...tiers) * seconds + extra);
+  const filmed = films ? value(`video_tokens_${quality}_with_video_input`) ?? value('video_tokens_with_video_input') : undefined;
+  if (filmed !== undefined) return input.videoSeconds && PIXELS[quality] ? usd(filmed * PIXELS[quality] * 24 * (seconds + input.videoSeconds) / 1024 + extra) : null;
   const token = first('video_tokens'), pixels = PIXELS[quality];
   return token !== undefined && pixels ? usd(token * pixels * 24 * seconds / 1024 + extra) : null;
 }

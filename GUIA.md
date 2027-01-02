@@ -90,7 +90,9 @@ Quem já usava a pasta `StareLore Studio` continua nela.
 - O botão **Gerar** mostra o preço antes. `Ctrl+Enter` também gera.
 - **Nome da cena:** o mesmo nome vira v01, v02, v03. Ex.: `S03 Carro na chuva`.
 - **Recriar** preenche prompt, modelo e referências do original. Só gasta quando você clica em Gerar.
-- **Referência** aceita imagem ou vídeo: do PC, colado, arrastado para o painel ou de outro projeto. Vídeo (MP4, MOV ou WebM) só em Vídeo e Cinema, e nem todo modelo aceita: se não aceitar, o painel avisa e oferece um que aceita. Alguns cobram também pelos segundos do vídeo de referência, e o preço no botão já conta isso.
+- **Referência** aceita imagem, vídeo ou áudio: do PC, colado, arrastado para o painel ou de outro projeto. Vídeo (MP4, MOV ou WebM) e áudio (MP3, WAV, M4A, OGG, AAC ou FLAC) só em Vídeo e Cinema, e nem todo modelo aceita: se não aceitar, o painel avisa e oferece um que aceita. Alguns cobram também pelos segundos do vídeo de referência, e o preço no botão já conta isso. Cite no prompt com `@imagem1`, `@video1` ou `@audio1`. Em alguns modelos o áudio precisa de uma imagem ou de um vídeo junto.
+- **No OpenRouter**, vídeo e áudio só entram por link: conecte também o Higgsfield ou o VidLab, e o arquivo sobe por lá.
+- **No Space**, um bloco de texto ligado a um bloco de gerar entra no prompt dele.
 - **Botão direito** em arquivos, Spaces, projetos, pastas, gerações em andamento e abas abre as opções: ver informações, recriar, mover, copiar, renomear, status, Lixeira. Com vários arquivos selecionados, vale para todos. Space aberto numa aba precisa ser fechado antes de renomear, mover ou excluir.
 - **Gastos** soma por cliente, projeto, cena, provedor e modelo. Crédito de um provedor nunca é somado ao de outro. A cobrança oficial é a do painel de cada um.
 

@@ -29,7 +29,8 @@ const signal = () => new AbortController().signal;
 test('VidLab: catálogo, preço sem chave, upload, envio único e resultado', async () => {
   const { providers, calls } = setup(url => url.endsWith('/estimate') ? { data: { price_usd: .85 } } : url.endsWith('/uploads') ? { data: { url: 'https://files.vidlab.ai/a.png' } } : url.endsWith('/generations') ? { data: { id: 'gen_1', status: 'queued' } } : { data: { id: 'gen_1', status: 'succeeded', outputs: [{ url: 'https://files.vidlab.ai/v.mp4' }], price_usd: .85 } });
   const { models } = await providers.models('vidlab', 'video');
-  assert.deepEqual(models.map(model => [model.id, model.supported]), [['kling-3.0', true], ['motion-copy', false]]);
+  assert.deepEqual(models.map(model => [model.id, model.supported]), [['kling-3.0', true], ['motion-copy', true]]);
+  await assert.rejects(providers.estimate(take({ provider: 'vidlab', model: 'motion-copy', references: [] })), /parte de um vídeo/);
   const input = take({ provider: 'vidlab', model: 'kling-3.0', references: [png], generateAudio: true });
   assert.deepEqual(await providers.estimate(input), { usd: .85, estimated: false });
   assert.equal(calls.at(-1)!.headers.get('authorization'), null, 'preço não manda a chave');
@@ -141,5 +142,32 @@ test('Vídeo de referência: limites do modelo, preço com a duração e arquivo
     await assert.rejects(providers.submit(take({ ...base, provider: 'magnific', model: 'kling-30' }), signal(), 'id', open(8)), /não aceita vídeo/);
     assert.equal(calls.filter(call => call.url.endsWith('/generations')).length, before, 'nada recusado chega a ser cobrado');
     assert.throws(() => take({ ...base, videos: ['/etc/passwd'] })); assert.throws(() => take({ ...base, videos: ['/api/projects/p1/files/../../segredo.mp4'] }));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('Áudio de referência: cada provedor recebe no campo certo, e o que não serve é recusado antes de cobrar', async () => {
+  const sounds = { max: 2, file: { types: ['audio/mpeg', 'audio/wav'], mb: 1, seconds: { min: 2, max: 30, total: 30 } } }, params = { prompt: { required: true }, images: { max: 9 }, image_mode: { values: ['first_frame', 'reference'] }, audios: sounds, duration: { min: 4, max: 30 }, resolution: { values: ['720p'] } };
+  const solo = { id: 'canta', name: 'Canta', kind: 'video', params }, paired = { ...solo, id: 'com-imagem', limits: [{ when: { audios: { min: 1 }, images: { max: 0 }, video: [false], videos: { max: 0 } }, then: { audios: { max: 0 } } }] };
+  const modalities = (...types: string[]) => types.map(type => ({ type })), openrouter = { data: [{ id: 'bytedance/seedance-2.5', name: 'Seedance 2.5', input_modalities: modalities('text', 'image', 'video', 'audio'), supported_durations: [5], supported_resolutions: ['720p'], supported_aspect_ratios: ['16:9'], supported_frame_images: ['first_frame', 'last_frame'], supported_tasks: ['generate', 'edit'] }, { id: 'x-ai/grok-imagine-video', name: 'Grok', input_modalities: modalities('text', 'image', 'video'), supported_tasks: ['generate', 'edit'], supported_durations: [5], supported_resolutions: ['720p'], supported_aspect_ratios: ['16:9'] }] };
+  const calls: { url: string; body: Record<string, unknown> }[] = [], make = (environment: NodeJS.ProcessEnv) => new Providers(new Credentials(environment), async (input, init = {}) => {
+    const url = String(input); calls.push({ url, body: typeof init.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : {} });
+    return Response.json(url.includes('openrouter.ai') ? url.includes('/models') ? openrouter : { id: 'or', status: 'pending' } : url.endsWith('/models') ? { data: [...catalog.data, solo, paired] } : url.endsWith('/uploads') ? { data: { url: 'https://files.vidlab.ai/a.mp3' } } : url.endsWith('/generate-upload-url') ? { upload_url: 'https://envio.example.com/x', public_url: 'https://arquivos.example.com/a.mp3' } : url.includes('magnific') ? { data: [{ creation_id: 'c', status: 'queued' }] } : { request_id: 'r', status: 'queued', data: { id: 'g', status: 'queued', price_usd: .5 } });
+  });
+  const providers = make({ VIDLAB_API_KEY: 'vidlab_sk_teste', MAGNIFIC_API_KEY: 'chave-magnific', HF_KEY: 'a:bcdefgh', OPENROUTER_API_KEY: 'sk-or-teste' }), root = await mkdtemp(join(tmpdir(), 'audio-')), path = join(root, 'a.mp3'); await writeFile(path, 'conteudo');
+  try {
+    const url = '/api/projects/p1/files/Referencias/a.mp3', open = (size = 8, mime = 'audio/mpeg') => async () => ({ path, size, mime }), send = (input: object, file = open()) => providers.submit(take({ audios: [url], ...input }), signal(), 'id', file), last = () => calls.at(-1)!.body as { input: Record<string, unknown>; references: unknown; input_references: unknown; task: unknown };
+    const found = (await providers.models('vidlab', 'video')).models; assert.deepEqual(['canta', 'com-imagem'].map(id => found.find(model => model.id === id)!.capabilities as { audioReferences?: object }).map(caps => caps.audioReferences), [{ max: 2, mb: 1, types: ['audio/mpeg', 'audio/wav'], minSeconds: 2, maxSeconds: 30, totalSeconds: 30 }, { max: 2, mb: 1, types: ['audio/mpeg', 'audio/wav'], minSeconds: 2, maxSeconds: 30, totalSeconds: 30, needsVisual: true }]);
+    await send({ provider: 'vidlab', model: 'canta', references: [png], prompt: 'Dança no ritmo de @audio1' }); assert.deepEqual([last().input.audios, last().input.image_mode, last().input.prompt], [['https://files.vidlab.ai/a.mp3'], 'reference', 'Dança no ritmo de reference audio 1']);
+    await send({ provider: 'higgsfield', model: 'bytedance/seedance-2.5/text-to-video', prompt: 'Canta @audio1' }); assert.match(calls.at(-1)!.url, /seedance-2\.5\/reference-to-video/); assert.deepEqual([(calls.at(-1)!.body).audio_urls, (calls.at(-1)!.body).prompt], [['https://arquivos.example.com/a.mp3'], 'Canta @Audio1']);
+    await send({ provider: 'magnific', model: 'bytedance-seedance-pro-2.5', references: [png] }); assert.deepEqual(last().references, [{ type: 'image', base64: png }, { type: 'audio', base64: `data:audio/mpeg;base64,${Buffer.from('conteudo').toString('base64')}` }]);
+    await send({ provider: 'openrouter', model: 'bytedance/seedance-2.5', references: [png], videos: ['https://a.com/v.mp4'] }); assert.deepEqual([last().input_references, last().task], [[{ type: 'image_url', image_url: { url: png } }, { type: 'video_url', video_url: { url: 'https://a.com/v.mp4' } }, { type: 'audio_url', audio_url: { url: 'https://arquivos.example.com/a.mp3' } }], 'generate']);
+    await send({ provider: 'openrouter', model: 'x-ai/grok-imagine-video', audios: [], videos: ['https://a.com/v.mp4'] }); assert.equal(last().task, 'edit'); assert.ok(!('duration' in last()) && !('resolution' in last()));
+    const sent = calls.length, refused = async (input: object, reason: RegExp, file = open()) => assert.rejects(send(input, file), reason);
+    await refused({ provider: 'vidlab', model: 'com-imagem' }, /precisa de uma imagem/); await refused({ provider: 'vidlab', model: 'kling-3.0' }, /não aceita áudio/); await refused({ provider: 'vidlab', model: 'canta', audios: [url, url, url] }, /no máximo 2 áudios/);
+    await refused({ provider: 'vidlab', model: 'canta' }, /até 1 MB/, open(2_000_000)); await refused({ provider: 'vidlab', model: 'canta' }, /em MP3 ou WAV/, open(8, 'audio/ogg')); await refused({ provider: 'vidlab', model: 'canta', prompt: '@audio2' }, /@audio2/);
+    await refused({ provider: 'higgsfield', model: 'bytedance/seedance-2.0/text-to-video' }, /precisa de uma imagem/); await refused({ provider: 'magnific', model: 'kling-30' }, /não aceita áudio/); await refused({ provider: 'openrouter', model: 'x-ai/grok-imagine-video' }, /não aceita áudio/);
+    assert.ok(calls.slice(sent).every(call => call.url.endsWith('/models')), 'nada recusado envia arquivo nem cobra');
+    await assert.rejects(make({ OPENROUTER_API_KEY: 'sk-or-teste' }).submit(take({ provider: 'openrouter', model: 'bytedance/seedance-2.5', audios: [url] }), signal(), 'id', open()), /Conecte também o Higgsfield ou o VidLab/);
+    assert.throws(() => take({ provider: 'vidlab', model: 'canta', audios: ['/api/projects/p1/files/Referencias/a.txt'] }));
   } finally { await rm(root, { recursive: true, force: true }); }
 });

@@ -1,8 +1,9 @@
 import { t } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { CanvasNode, Project } from '../../shared/project';
+import { promptOf } from '../../shared/prompt';
 import { api } from './api';
-import { isVideoUrl, videoInput } from './videoLength';
+import { isAudioUrl, isVideoUrl, mediaInput } from './videoLength';
 import { boundedGenerationCall, monitorGeneration, trackingError, type MonitoredJob } from './generationMonitor';
 
 type Job = MonitoredJob & { outputs?: string[] };
@@ -17,13 +18,14 @@ type Attempt = {
   submission?: Promise<Job>;
 };
 const generationSnapshot = (node: CanvasNode) => JSON.stringify([node.generationStatus, node.error, node.media, node.outputs]);
-const isReference = (media?: string): media is string => !!media && !isVideoUrl(media) && (/^\/api\/projects\/[a-zA-Z0-9_-]+\/files\/.+\.(png|jpe?g|webp)$/i.test(media) || /^(https:|data:image\/(png|jpeg|webp);base64,|\/api\/(?:space\/)?(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/)/.test(media));
-/** As mesmas mídias que serão enviadas, na mesma ordem: é o número de @imagem1 e @video1. */
-export const mentionMedia = (nodes: CanvasNode[], films: boolean) => nodes.flatMap((node): { url: string; kind: 'image' | 'video' }[] => { const media = node.media; return isReference(media) ? [{ url: media, kind: 'image' }] : films && media && isVideoUrl(media) ? [{ url: media, kind: 'video' }] : []; });
+const isReference = (media?: string): media is string => !!media && !isVideoUrl(media) && !isAudioUrl(media) && (/^\/api\/projects\/[a-zA-Z0-9_-]+\/files\/.+\.(png|jpe?g|webp)$/i.test(media) || /^(https:|data:image\/(png|jpeg|webp);base64,|\/api\/(?:space\/)?(?:projects\/[a-zA-Z0-9_-]+\/)?assets\/)/.test(media));
+/** As mesmas mídias que serão enviadas, na mesma ordem: é o número de @imagem1, @video1 e @audio1. */
+export const mentionMedia = (nodes: CanvasNode[], films: boolean) => nodes.flatMap((node): { url: string; kind: 'image' | 'video' | 'audio' }[] => { const media = node.media; return isReference(media) ? [{ url: media, kind: 'image' }] : films && media && isVideoUrl(media) ? [{ url: media, kind: 'video' }] : films && media && isAudioUrl(media) ? [{ url: media, kind: 'audio' }] : []; });
 /** Mídias ligadas na entrada do bloco, de qualquer página, que um provedor aceita como referência. */
 export const referencesOf = (project: Project, id: string) => project.edges.filter(edge => edge.target === id).map(edge => project.nodes.find(item => item.id === edge.source)?.media).filter(isReference);
-/** Vídeos ligados na entrada de um bloco de vídeo. */
-export const videosOf = (project: Project, id: string) => project.nodes.find(node => node.id === id)?.kind !== 'video' ? [] : project.edges.filter(edge => edge.target === id).map(edge => project.nodes.find(item => item.id === edge.source)?.media).filter((media): media is string => !!media && isVideoUrl(media)).slice(0, 10);
+const filmsOf = (project: Project, id: string, suits: (url: string) => boolean) => project.nodes.find(node => node.id === id)?.kind !== 'video' ? [] : project.edges.filter(edge => edge.target === id).map(edge => project.nodes.find(item => item.id === edge.source)?.media).filter((media): media is string => !!media && suits(media)).slice(0, 10);
+/** Vídeos e áudios ligados na entrada de um bloco de vídeo, prontos para o pedido. */
+export const mediaOf = (project: Project, id: string) => mediaInput(filmsOf(project, id, isVideoUrl), filmsOf(project, id, isAudioUrl));
 const terminal = (job?: Job) => job && ['error', 'failed', 'cancelled'].includes(job.status);
 
 export function useGeneration(project: Project, beforeStart: () => Promise<void>, onComplete: () => Promise<void>, notify: (message: string) => void) {
@@ -131,7 +133,7 @@ export function useGeneration(project: Project, beforeStart: () => Promise<void>
       await recover([createAttempt(node, 'watching')]);
       return;
     }
-    if (!node.prompt.trim()) { callbacks.current.notify(t('Adicione um prompt.')); return; }
+    if (!promptOf(currentProject.current, node)) { callbacks.current.notify(t('Adicione um prompt.')); return; }
     if (previous) finish(previous);
     const attempt = createAttempt(node, 'preparing');
     patch(attempt, { generationStatus: 'running', error: undefined });
@@ -143,14 +145,14 @@ export function useGeneration(project: Project, beforeStart: () => Promise<void>
       if (!savedNode) { finish(attempt); return; }
       attempt.baseline = generationSnapshot(savedNode);
       attempt.phase = 'submitting';
-      const references = referencesOf(latest, node.id), films = await videoInput(videosOf(latest, node.id));
+      const references = referencesOf(latest, node.id), films = await mediaOf(latest, node.id);
       if (!active(attempt) || (attempt.phase as string) === 'cancelling') return;
       const requestId = crypto.randomUUID();
       // Retain the id before submission so an interrupted response cannot cause a duplicate charge.
       attempt.job = { id: requestId, status: 'queued', projectId: attempt.projectId, nodeId: node.id };
       let job: Job;
       try {
-        attempt.submission = boundedGenerationCall(signal => api<Job>('/generate', { method: 'POST', signal, body: JSON.stringify({ provider: node.provider, kind: node.kind === 'video' ? 'video' : 'image', model: node.model, prompt: node.prompt, aspectRatio: node.aspectRatio, resolution: node.resolution, count: node.count, ...(node.kind === 'video' && node.duration !== undefined ? { duration: node.duration } : {}), ...(node.kind === 'video' && node.generateAudio !== undefined ? { generateAudio: node.generateAudio } : {}), projectId: attempt.projectId, nodeId: node.id, references, ...films, requestId, studio: { mode: 'space', title: node.title.slice(0, 120) } }) }), attempt.controller.signal);
+        attempt.submission = boundedGenerationCall(signal => api<Job>('/generate', { method: 'POST', signal, body: JSON.stringify({ provider: node.provider, kind: node.kind === 'video' ? 'video' : 'image', model: node.model, prompt: promptOf(latest, savedNode), aspectRatio: node.aspectRatio, resolution: node.resolution, count: node.count, ...(node.kind === 'video' && node.duration !== undefined ? { duration: node.duration } : {}), ...(node.kind === 'video' && node.generateAudio !== undefined ? { generateAudio: node.generateAudio } : {}), projectId: attempt.projectId, nodeId: node.id, references, ...films, requestId, studio: { mode: 'space', title: node.title.slice(0, 120) } }) }), attempt.controller.signal);
         job = await attempt.submission;
       } catch (error) {
         if ([400, 401, 403, 422].includes((error as {status?:number})?.status ?? 0)) attempt.job = undefined;

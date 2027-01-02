@@ -1,8 +1,10 @@
+import {isAudioUrl} from '../../lib/videoLength';
 import {Icon} from '../../components/Icon';
 import type {CanvasNode} from '../../../shared/project';
 export function Artwork({node}:{node:CanvasNode}) {
   const result = 'generatedFrom' in node && Boolean(node.generatedFrom);
   const mediaStyle = result ? {height:'auto',aspectRatio:/^\d+:\d+$/.test(node.aspectRatio)?node.aspectRatio.replace(':',' / '):'1',objectFit:'contain' as const} : undefined;
+  if(node.media&&isAudioUrl(node.media)) return <div className="node-sound"><Icon name="volume" size={22}/><audio src={node.media} controls preload="metadata" aria-label={node.title}/></div>;
   if(node.media) return node.kind==='video'?<video className="node-media" style={mediaStyle} src={node.media} controls preload="metadata"/>:<img className="node-media" style={mediaStyle} src={node.media} alt={node.title} draggable={false}/>;
   if(node.artwork==='brand')return <div className="artwork art-brand"><span className="art-eyebrow">A CREATIVE STATE OF MIND</span><img src="/assets/onun-logo.svg" alt="Onun"/><div className="brand-art-footer"><span>be AI. be you.</span><span>® 2026</span></div></div>;
   if(node.artwork==='orb')return <div className="artwork art-orb"><span className="art-eyebrow">ONUN / FORM EXPLORATIONS</span><div className="sculpture"><i/><i/><i/><i/><i/><i/><i/></div><div className="orb-footer"><span>Beyond<br/>the expected.</span><span>01—∞</span></div></div>;

@@ -21,7 +21,7 @@ export interface GenerationRecord {
   /** Texto enviado ao modelo. `basePrompt` é o que a pessoa digitou, sem a direção do Cinema. */
   prompt: string; basePrompt: string; mode: StudioMode; choices: Record<string, string>;
   aspectRatio: string; resolution: string; duration?: number; generateAudio?: boolean; count: number;
-  references: string[]; videos?: string[]; folder?: string; spaceId?: string; nodeId?: string;
+  references: string[]; videos?: string[]; audios?: string[]; folder?: string; spaceId?: string; nodeId?: string;
   cost?: Cost; files: string[]; pending?: { url: string; index: number }[]; error?: string;
 }
 export interface StudioFile {

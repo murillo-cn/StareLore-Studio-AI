@@ -4,9 +4,9 @@ import type { Cost } from '../../../shared/studio';
 import { PROVIDER_NAMES, modelDisplayName } from '../../../shared/modelCatalog';
 import { useI18n } from '../../lib/i18n';
 import { api } from '../../lib/api';
-import { videoInput } from '../../lib/videoLength';
-import { referencesOf, videosOf } from '../../lib/useGeneration';
+import { mediaOf, referencesOf } from '../../lib/useGeneration';
 import { money } from '../studio/options';
+import { promptOf } from '../../../shared/prompt';
 import { Modal } from '../../components/ui';
 
 type Price = { cost: Cost | null; error?: string } | null;
@@ -15,7 +15,7 @@ export function RunDialog({ nodes, project, onClose, onRun }: { nodes: CanvasNod
   const { t } = useI18n(), [prices, setPrices] = useState<Record<string, Price>>({}), [first] = useState({ nodes, project });
   useEffect(() => {
     let active = true;
-    for (const node of first.nodes) void videoInput(videosOf(first.project, node.id)).then(films => api<{ cost: Cost | null }>('/studio/estimate', { method: 'POST', body: JSON.stringify({ provider: node.provider, kind: node.kind, model: node.model, prompt: node.prompt, aspectRatio: node.aspectRatio, resolution: node.resolution, count: 1, references: referencesOf(first.project, node.id), ...films, ...(node.kind === 'video' && node.duration !== undefined ? { duration: node.duration } : {}), ...(node.kind === 'video' && node.generateAudio !== undefined ? { generateAudio: node.generateAudio } : {}) }) }))
+    for (const node of first.nodes) void mediaOf(first.project, node.id).then(films => api<{ cost: Cost | null }>('/studio/estimate', { method: 'POST', body: JSON.stringify({ provider: node.provider, kind: node.kind, model: node.model, prompt: promptOf(first.project, node), aspectRatio: node.aspectRatio, resolution: node.resolution, count: 1, references: referencesOf(first.project, node.id), ...films, ...(node.kind === 'video' && node.duration !== undefined ? { duration: node.duration } : {}), ...(node.kind === 'video' && node.generateAudio !== undefined ? { generateAudio: node.generateAudio } : {}) }) }))
       .catch((cause: unknown) => ({ cost: null, error: cause instanceof Error ? cause.message : undefined })).then(price => { if (active) setPrices(current => ({ ...current, [node.id]: price })); });
     return () => { active = false; };
   }, [first]);

@@ -127,9 +127,9 @@ export function Studio() {
     const many = (files: StudioFile[], one: string, more: string) => files.length === 1 ? one : `${files.length} ${more}`;
     const withReference = async (file: StudioFile, mode: ComposerMode, only: boolean) => {
       try {
-        const url = await localReference(file, file.projectId), base = loadDraft(file.projectId, mode), film = file.kind === 'video', references = film ? base.references : only ? [url] : [...base.references.filter(item => item !== url), url].slice(0, 8), videos = film ? [...base.videos.filter(item => item !== url), url].slice(0, 10) : base.videos;
-        if (film) return compose(file.projectId, mode, { ...base, kind: 'video', ...(base.kind === 'video' ? {} : { model: DEFAULT_MODELS[mode].video, provider: 'higgsfield' }), videos });
-        let model = base.model; const route = routeFor(catalog.current.filter(item => item.kind === base.kind && item.provider === base.provider), model, references.length, videos.length);
+        const url = await localReference(file, file.projectId), base = loadDraft(file.projectId, mode), film = file.kind === 'video', sound = file.kind === 'audio', references = film || sound ? base.references : only ? [url] : [...base.references.filter(item => item !== url), url].slice(0, 8), videos = film ? [...base.videos.filter(item => item !== url), url].slice(0, 10) : base.videos, audios = sound ? [...base.audios.filter(item => item !== url), url].slice(0, 10) : base.audios;
+        if (film || sound) return compose(file.projectId, mode, { ...base, kind: 'video', ...(base.kind === 'video' ? {} : { model: DEFAULT_MODELS[mode].video, provider: 'higgsfield' }), videos, audios });
+        let model = base.model; const route = routeFor(catalog.current.filter(item => item.kind === base.kind && item.provider === base.provider), model, references.length, videos.length, false, base.kind === 'video' ? audios.length : 0);
         // SOUL Cinema e parecidos só leem texto. Com referência, troca por um modelo que a aceite.
         if (route?.capabilities?.referenceFields?.length === 0) { model = modelOn(catalog.current, base.provider, base.kind, route, references.length)?.model.id ?? base.model; notify('Troquei o modelo: o anterior não aceita imagem de referência.'); }
         compose(file.projectId, mode, { ...base, model, references });
@@ -145,11 +145,11 @@ export function Studio() {
       trash: files => { const gone: string[] = []; void each(files, async file => { gone.push((await fileAction<{ id: string }>(file, 'trash')).id); }).then(ok => ok && notify(many(files, 'Foi para a Lixeira.', 'arquivos foram para a Lixeira.'), () => void attempt(async () => { for (const id of gone) await studio('/trash/restore', 'POST', { id }); }, 'Restaurado.'))); },
       download: files => files.forEach((file, index) => setTimeout(() => { const anchor = document.createElement('a'); anchor.href = `${file.url}?download`; anchor.download = file.name; anchor.click(); }, index * 350)),
       recreate: (record, projectId) => { const next = draftFrom(record); compose(projectId, next.mode, next.draft); notify('Tudo preenchido como no original. Ajuste e clique em Gerar.'); },
-      reference: (file, mode) => void withReference(file, file.kind === 'video' ? mode === 'cinema' ? 'cinema' : 'video' : mode ?? 'imagem', false), animate: file => void withReference(file, 'video', true),
+      reference: (file, mode) => void withReference(file, file.kind !== 'image' ? mode === 'cinema' ? 'cinema' : 'video' : mode ?? 'imagem', false), animate: file => void withReference(file, 'video', true),
       space: (file, spaceId) => void (async () => {
         try {
           const document = await api<Project>(`/projects/${spaceId}`), page = pageList(document).find(item => item.id === lastPage(spaceId))?.id ?? pageList(document)[0].id, here = nodesOnPage(document, page), base = newNode(file.kind === 'video' ? 'video' : 'reference', 120, 120);
-          const node = placeNode({ ...base, title: (file.generation?.title ?? file.name).slice(0, 200), media: file.url, prompt: file.generation?.basePrompt ?? '', ...(file.generation ? { model: file.generation.model, provider: file.generation.provider } : {}) }, here, here.at(-1)?.id);
+          const node = placeNode({ ...base, title: (file.generation?.title ?? file.name).slice(0, 200), media: file.url, ...(file.kind === 'audio' ? { width: 320 } : {}), prompt: file.generation?.basePrompt ?? '', ...(file.generation ? { model: file.generation.model, provider: file.generation.provider } : {}) }, here, here.at(-1)?.id);
           await api(`/projects/${spaceId}`, { method: 'PUT', body: JSON.stringify({ project: { ...document, nodes: [...document.nodes, onPage(document, node, page)] }, expectedRevision: document.revision }) }); await reload(); notify('Enviado ao Space.');
         } catch (cause) { notify(message(cause)); }
       })(),

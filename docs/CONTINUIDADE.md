@@ -177,6 +177,8 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 - Claude e GPT operando o Estúdio: Configurações › Claude e GPT ativa e desativa o MCP com os comandos oficiais `mcp get`, `mcp add` e `mcp remove` (`server/assistants.ts`; o que é gravado vem de `server/mcpConfig.ts`). O Estúdio não abre o arquivo de configuração deles. Estado `outro` = aponta para outra instalação.
 - O executável chamado com `server/mcp.js` nunca abre janela, mesmo sem `ELECTRON_RUN_AS_NODE` (`desktop/main.mjs`, coberto por `desktop/teste.mjs`). Até a 1.15.0, a janela do Estúdio abria sozinha com o MCP ligado no app do Codex.
 - Space: o preço no botão de cada bloco vem de `NodePrice.tsx` (só consulta bloco visível, três por vez, guarda 5 minutos). Os gastos vêm de `/costs?space=` e acompanham o Space quando ele muda de projeto; exceção: mover o Space principal cria outro id, e o histórico fica com o antigo.
+- Áudio e vídeo de referência (1.16.0): valem nos quatro provedores. Higgsfield e VidLab recebem por upload próprio. Magnific recebe dentro do pedido até 10 MB. OpenRouter só lê por link público, então o arquivo sobe pela conta do Higgsfield ou do VidLab, se uma estiver conectada (`publicLink` em `server/providers.ts`). O OpenRouter não publica quantos arquivos cada modelo aceita: os números em `server/openrouter.ts` são conservadores.
+- Menu de adicionar blocos do Space: o usuário mandou prints do Magnific e pediu para adaptar o que der. É a próxima etapa.
 - Onde se cria: ferramentas do Início usam o projeto pessoal; Nova aba usa o último projeto aberto. Space abre a lista (`spaces`), com filtro de projeto.
 - Lado do painel de criar: `side` nas preferências, escolhido em Layout; no celular fica sempre embaixo. No aplicativo, nada pode ficar nos 47px de cima à direita: são os botões da janela.
 - `@imagem1` e `@video1` (`shared/mentions.ts`, campo em `src/components/MentionField.tsx`): o texto guardado fica como a pessoa escreveu e cada provedor recebe a forma que o modelo entende. Seedance e Muse: `@Image1`; Kling 4.0 no Higgsfield: `@image_1`; os outros: `reference image 1`. Uma imagem citada vai como referência, não como primeiro quadro, quando o modelo tem essa opção.
@@ -223,6 +225,7 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 - [ ] O botão "Quando eu fechar" da atualização.
 - [ ] Qualquer geração com chave real, em qualquer provedor. **Custa dinheiro: estime e espere o ok do usuário.**
 - [ ] Modelos novos do Higgsfield e edição de vídeo: o preço foi conferido com a API real; gerar, não.
+- [ ] Áudio de referência numa geração real, nos quatro provedores, e vídeo de referência no Magnific e no OpenRouter: conferidos só com provedor falso e com a documentação.
 - [ ] Citar referência com `@` numa geração real: o texto e o modo enviados foram conferidos com provedor falso.
 - [ ] Leitura de saldo com chave real.
 - [ ] Instalar e entrar no Claude e no GPT pelos botões, no Windows.
@@ -241,7 +244,7 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 ### Melhorias conhecidas, ainda não pedidas
 - Outra API qualquer, fora dos quatro provedores: hoje não dá. Cada provedor tem preço, envio e consulta próprios.
 - Personagens treinados (Soul ID) do Higgsfield, que é como o SOUL Cinema aceita pessoa pela API.
-- Vídeo de referência no Magnific e no OpenRouter, e modelos que só editam vídeo no OpenRouter.
+- Ferramentas que só transformam um arquivo pronto (aumentar vídeo, melhorar voz, traduzir fala).
 - Trazer as chaves do Iniciar para o aplicativo, em vez de colar de novo.
 - FFmpeg junto do aplicativo, para exportar o Motion sem instalar nada. Exige conferir a licença.
 - Assinatura digital, para sumir o aviso do Windows. É paga: decisão do usuário.

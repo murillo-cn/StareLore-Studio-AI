@@ -18,6 +18,7 @@ const trashSchema = z.object({ path: z.string(), kind: z.enum(['file', 'project'
 type TrashEntry = z.infer<typeof trashSchema>;
 type Notes = Record<string, z.infer<typeof noteSchema>>;
 
+export const MEDIA_TYPES: Record<string, string> = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.aac': 'audio/aac', '.flac': 'audio/flac' };
 export function mediaExtension(bytes: Uint8Array) {
   const text = Buffer.from(bytes.subarray(0, 32)).toString('latin1');
   if (text.startsWith('\x89PNG')) return '.png';
@@ -417,7 +418,7 @@ export class Library {
     const cover = files.find(file => file.favorite && file.kind !== 'audio') ?? files.find(file => file.kind !== 'audio' && file.category !== 'Referencias') ?? files.find(file => file.kind !== 'audio');
     const total = sumCosts(records);
     const spaces = await Promise.all(project.spaces.map(async (id): Promise<StudioSpace> => {
-      const document = await this.store.get(id).catch(() => null), media = document?.nodes.filter(node => node.media && ['image', 'video', 'reference'].includes(node.kind)).at(-1);
+      const document = await this.store.get(id).catch(() => null), media = document?.nodes.filter(node => node.media && ['image', 'video', 'reference'].includes(node.kind) && !/\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(node.media)).at(-1);
       return { id, name: document?.name ?? 'Space', updatedAt: document?.updatedAt ?? project.info.createdAt, status: project.info.spaceStatus?.[id] ?? 'none', nodes: document?.nodes.length ?? 0, ...(media?.media ? { cover: { url: media.media, kind: media.kind === 'video' ? 'video' as const : 'image' as const } } : {}) };
     }));
     return { id: project.id, name: project.name, client: project.client, folder: project.path, updatedAt: files[0]?.createdAt ?? project.info.createdAt, naming: project.info.naming, images: count('image'), videos: count('video'), audios: count('audio'), ...(cover ? { cover: { url: cover.url, kind: cover.kind as 'image' | 'video' } } : {}), ...total, spaces, color: this.store.color(project), pinned: project.info.pinned ?? false, folders };
@@ -428,15 +429,15 @@ export class Library {
     return rows.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  /** Vídeo de referência: diz onde está e o que é, sem carregar na memória. */
-  async video(url: string) {
+  /** Vídeo ou áudio de referência: diz onde está e o que é, sem carregar na memória. */
+  async media(url: string, kind: 'video' | 'audio') {
     const target = parseFileUrl(url);
-    if (!target) throw new HttpError(400, 'Vídeo de referência inválido.', 'invalid_reference');
+    if (!target) throw new HttpError(400, `${kind === 'video' ? 'Vídeo' : 'Áudio'} de referência inválido.`, 'invalid_reference');
     const { absolute, info } = await this.open(target.projectId, target.path), handle = await open(absolute, 'r');
     try {
       const head = Buffer.alloc(32); await handle.read(head, 0, 32, 0);
-      const extension = mediaExtension(head), mime = extension === '.mp4' ? 'video/mp4' : extension === '.mov' ? 'video/quicktime' : extension === '.webm' ? 'video/webm' : undefined;
-      if (!mime) throw new HttpError(400, 'Use um vídeo MP4, MOV ou WebM como referência.', 'invalid_reference');
+      const found = mediaExtension(head), mime = MEDIA_TYPES[kind === 'audio' && found === '.mp4' && extname(absolute).toLowerCase() === '.m4a' ? '.m4a' : found ?? ''];
+      if (!mime?.startsWith(kind)) throw new HttpError(400, kind === 'video' ? 'Use um vídeo MP4, MOV ou WebM como referência.' : 'Use um áudio MP3, WAV, M4A, OGG, AAC ou FLAC como referência.', 'invalid_reference');
       return { path: absolute, size: info.size, mime };
     } finally { await handle.close(); }
   }
