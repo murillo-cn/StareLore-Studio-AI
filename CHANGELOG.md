@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.17.0 (2027-01-02)
+
+- Menu de adicionar do Space refeito: abas, todos os modelos conectados com limites e preço ao lado, e os itens da Biblioteca. Blocos novos: Lista (uma geração por linha, com o preço total antes), Anotação e Título.
+
 ## 1.16.0 (2027-01-02)
 
 - Áudio de referência em Criar e no Space, em todo modelo que aceita, com @audio1 no prompt. Vídeo de referência também no Magnific e no OpenRouter. No Space, texto ligado a um bloco entra no prompt, e a rodinha rola o prompt clicado.

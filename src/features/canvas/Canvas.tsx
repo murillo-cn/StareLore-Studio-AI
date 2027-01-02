@@ -1,10 +1,10 @@
 import {t} from '../../lib/i18n';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import type {CanvasNode,NodeKind,Project,SpacePage} from '../../../shared/project';
+import type {CanvasNode,Project,SpacePage} from '../../../shared/project';
 import {Icon} from '../../components/Icon';
 import {IconButton,Tooltip} from '../../components/ui';
 import {NodeCard} from './NodeCard';
-import {AddPanel} from './AddPanel';
+import {AddPanel,type AddPick} from './AddPanel';
 import {useViewport} from './useViewport';
 import {useCanvasMediaImport} from './useCanvasMediaImport';
 import type {CanvasImportPoint} from './mediaImport';
@@ -17,7 +17,7 @@ import {SelectionBar} from './SelectionBar';
 import './selection.css';
 import {portPosition,useConnections,type Port} from './useConnections';
 interface Props{tourMenuOpen?:boolean;tourFocus?:{id:string;key:string;relatedIds?:string[]};tourAddOpen?:boolean;/** Só os blocos da página aberta; `whole` é o Space inteiro. */
-project:Project;whole:Project;pages:SpacePage[];pageId:string;pageActions:PageActions;counts:Map<string,number>;ready:boolean;selection:string[];onSelect:(id:string|null)=>void;onSelectMany:(ids:string[])=>void;onMany:(action:string,ids?:string[])=>void;runnable:number;onUpdate:(updater:(p:Project)=>Project,record?:boolean)=>void;onChange:(id:string,patch:Partial<CanvasNode>)=>void;onAction:(id:string,action:string)=>void;onModel:(id:string)=>void;onEdit:(id:string)=>void;onAdd:(kind:NodeKind,point?:CanvasImportPoint,from?:Port)=>void;onUpload:(point?:CanvasImportPoint,targetId?:string)=>void;onImportMedia:(files:File[],point:CanvasImportPoint)=>Promise<void>;onSettings:()=>void;onLibrary:()=>void;undo:()=>void;redo:()=>void;canUndo:boolean;canRedo:boolean;}
+project:Project;whole:Project;pages:SpacePage[];pageId:string;pageActions:PageActions;counts:Map<string,number>;ready:boolean;selection:string[];onSelect:(id:string|null)=>void;onSelectMany:(ids:string[])=>void;onMany:(action:string,ids?:string[])=>void;runnable:number;onUpdate:(updater:(p:Project)=>Project,record?:boolean)=>void;onChange:(id:string,patch:Partial<CanvasNode>)=>void;onAction:(id:string,action:string)=>void;onModel:(id:string)=>void;onEdit:(id:string)=>void;onAdd:(pick:AddPick,point?:CanvasImportPoint,from?:Port)=>void;onUpload:(point?:CanvasImportPoint,targetId?:string)=>void;onImportMedia:(files:File[],point:CanvasImportPoint)=>Promise<void>;onSettings:()=>void;onLibrary:()=>void;undo:()=>void;redo:()=>void;canUndo:boolean;canRedo:boolean;}
 const chrome='button,input,textarea,.canvas-node,.add-panel,.canvas-edge,.canvas-tools,.canvas-bottom,.canvas-import-error,.selection-bar';
 type Area={x:number;y:number;width:number;height:number};
 export function Canvas(props:Props){
@@ -109,9 +109,9 @@ export function Canvas(props:Props){
  {marquee&&<div className="marquee" style={{left:marquee.x,top:marquee.y,width:marquee.width,height:marquee.height}}/>}
  </div>
  {around&&!marquee&&!dragged&&<SelectionBar style={barStyle} low={below||barTop<115} count={chosen.length} runnable={props.runnable} grouped={!!whole} inGroup={chosen.some(box=>box.group)} pages={props.pages} pageId={props.pageId} menuOpen={barMenu} onMenuOpen={setBarMenu} onAction={onMany}/>}
- <nav className="canvas-tools" aria-label={t("Ferramentas do canvas")}><IconButton icon={(props.tourAddOpen??addOpen)?'close':'plus'} label={t("Adicionar nó")} onClick={()=>setAddOpen(!addOpen)} active={props.tourAddOpen??addOpen}/><i/><IconButton icon="cursor" label={t("Selecionar")} active={tool==='cursor'} onClick={()=>setTool('cursor')}/><IconButton icon="hand" label={t("Mover canvas")} active={tool==='hand'} onClick={()=>setTool('hand')}/><i/><IconButton icon="text" label={t("Adicionar nota")} onClick={()=>props.onAdd('text')}/><IconButton icon="upload" label={t("Importar referência")} onClick={()=>props.onUpload()}/><i/><IconButton icon="undo" label={t("Desfazer")} disabled={!props.canUndo} onClick={props.undo}/><IconButton icon="redo" label={t("Refazer")} disabled={!props.canRedo} onClick={props.redo}/><i/><IconButton icon="settings" label={t("Configurações")} onClick={props.onSettings}/></nav>
- {(props.tourAddOpen??addOpen)&&<AddPanel onClose={()=>setAddOpen(false)} onAdd={kind=>{props.onAdd(kind);setAddOpen(false);}} onUpload={()=>props.onUpload()} onLibrary={props.onLibrary}/>}
- {menu&&<AddPanel key={`${menu.x},${menu.y}`} at={menu} connecting={menu.from?.direction} onClose={()=>setMenu(null)} onAdd={kind=>{still.current=true;props.onAdd(kind,menuPoint(),menu.from);setMenu(null);}} onUpload={()=>{props.onUpload(menuPoint(),menu.from?.nodeId);setMenu(null);}} onLibrary={props.onLibrary}/>}
+ <nav className="canvas-tools" aria-label={t("Ferramentas do canvas")}><IconButton icon={(props.tourAddOpen??addOpen)?'close':'plus'} label={t("Adicionar nó")} onClick={()=>setAddOpen(!addOpen)} active={props.tourAddOpen??addOpen}/><i/><IconButton icon="cursor" label={t("Selecionar")} active={tool==='cursor'} onClick={()=>setTool('cursor')}/><IconButton icon="hand" label={t("Mover canvas")} active={tool==='hand'} onClick={()=>setTool('hand')}/><i/><IconButton icon="text" label={t("Adicionar nota")} onClick={()=>props.onAdd({kind:'text'})}/><IconButton icon="upload" label={t("Importar referência")} onClick={()=>props.onUpload()}/><i/><IconButton icon="undo" label={t("Desfazer")} disabled={!props.canUndo} onClick={props.undo}/><IconButton icon="redo" label={t("Refazer")} disabled={!props.canRedo} onClick={props.redo}/><i/><IconButton icon="settings" label={t("Configurações")} onClick={props.onSettings}/></nav>
+ {(props.tourAddOpen??addOpen)&&<AddPanel onClose={()=>setAddOpen(false)} onAdd={pick=>{props.onAdd(pick);setAddOpen(false);}} onUpload={()=>props.onUpload()} onLibrary={props.onLibrary}/>}
+ {menu&&<AddPanel key={`${menu.x},${menu.y}`} at={menu} connecting={menu.from?.direction} onClose={()=>setMenu(null)} onAdd={pick=>{still.current=true;props.onAdd(pick,menuPoint(),menu.from);setMenu(null);}} onUpload={()=>{props.onUpload(menuPoint(),menu.from?.nodeId);setMenu(null);}} onLibrary={props.onLibrary}/>}
  <div className="canvas-bottom"><PagesPanel pages={props.pages} current={props.pageId} counts={props.counts} actions={props.pageActions}/><div className="zoom-controls"><IconButton icon="expand" label={t("Ajustar ao conteúdo")} onClick={fit}/><i/><IconButton icon="minus" label={t("Diminuir zoom")} onClick={()=>zoom(-.1)}/><Tooltip content={t("Ajustar ao conteúdo")}><button className="zoom-number" onClick={fit} aria-label={`${t("Ajustar ao conteúdo")}: ${Math.round(view.scale*100)}%`}>{Math.round(view.scale*100)}%</button></Tooltip><IconButton icon="plus" label={t("Aumentar zoom")} onClick={()=>zoom(.1)}/></div></div>
  </main>;
 }

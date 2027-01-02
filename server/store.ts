@@ -14,7 +14,7 @@ const nodeSchema = z.object({
   prompt: z.string().max(20000), model: z.string().max(200), provider: z.enum(PROVIDER_IDS), aspectRatio: z.string().max(20), resolution: z.string().max(20), count: z.number().int().min(1).max(4), duration: z.number().finite().min(1).max(MAX_VIDEO_SECONDS).optional(), generateAudio: z.boolean().optional(),
   status: z.enum(['none', 'review', 'progress', 'approved', 'rejected']), generatedFrom: identifier.optional(), media: z.string().max(12_000_000).optional(), artwork: z.enum(['brand', 'orb', 'poster', 'type', 'motion']).optional(),
   outputs: z.array(z.string().max(12_000_000)).max(4).optional(), generationStatus: z.enum(['idle', 'running', 'complete', 'error']).optional(), error: z.string().max(1000).optional(),
-  page: identifier.optional(), group: identifier.optional(),
+  page: identifier.optional(), group: identifier.optional(), form: z.enum(['list', 'note', 'title']).optional(),
 });
 const motionSchema = z.unknown().transform((value, context) => {
   try { return validateMotionScene(value); } catch (error) { context.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Cena inválida.' }); return z.NEVER; }

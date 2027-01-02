@@ -1,7 +1,7 @@
 import type {CanvasNode} from './project';
 
 export function estimateNodeHeight(node:CanvasNode):number{
- if(node.kind==='text')return 200;
+ if(node.kind==='text')return node.form==='title'?110:node.form==='list'?240:200;
  if(node.kind==='motion')return 310;
  if(!node.generatedFrom&&(node.id==='generator'||(!node.artwork&&node.kind!=='reference')))return 660;
  if(node.artwork)return {brand:254,orb:321,poster:396,type:341,motion:310}[node.artwork];

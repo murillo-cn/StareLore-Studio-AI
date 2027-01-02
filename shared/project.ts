@@ -2,6 +2,8 @@ import type { ModelProvider } from './modelCatalog.js';
 import type { MotionScene } from './motion.js';
 export type NodeKind = 'reference' | 'image' | 'video' | 'motion' | 'text';
 export type ReviewStatus = 'none' | 'review' | 'progress' | 'approved' | 'rejected';
+/** Bloco de texto: sem forma, entra no prompt; `list` vira uma geração por linha; `note` e `title` só organizam. */
+export type TextForm = 'list' | 'note' | 'title';
 export interface CanvasNode {
   id: string; kind: NodeKind; title: string; x: number; y: number; width: number;
   prompt: string; model: string; provider: ModelProvider; aspectRatio: string; resolution: string;
@@ -9,6 +11,7 @@ export interface CanvasNode {
   generationCancelling?: boolean; outputs?: string[]; generationStatus?: 'idle' | 'running' | 'complete' | 'error'; error?: string;
   /** Página do Space; sem ela, a primeira. */
   page?: string; group?: string;
+  form?: TextForm;
 }
 export interface SpacePage { id: string; name: string; }
 export interface SpaceGroup { id: string; title: string; }

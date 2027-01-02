@@ -1,0 +1,17 @@
+.canvas-area .add-panel,.canvas-area .add-panel.at-pointer{width:min(660px,calc(100% - 96px))}
+.canvas-area .add-panel{height:min(540px,calc(100% - 16px))}
+.add-columns{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 250px;min-height:0;border-top:1px solid #303030;margin-top:8px}
+.add-panel-body{min-height:0;overflow-y:auto}
+.add-panel-body section+section{margin-top:12px}.add-panel-body section>.section-label{display:block;margin:4px 10px 6px}
+.add-item>span:nth-child(2){flex:1;min-width:0}.add-item strong,.add-item small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.add-item>svg{flex-shrink:0;color:var(--accent-text)}
+.add-item .tool-glyph{overflow:hidden}.add-item .tool-glyph img{width:100%;height:100%;object-fit:cover}
+.add-info{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding:20px 18px;border-left:1px solid #303030;font-size:12.5px;line-height:1.5;color:#b4b4b4}
+.add-info>strong{color:#f2f2f2;font-size:15px;font-weight:600;overflow-wrap:anywhere}.add-info p{margin:0}
+.add-info>img,.add-info>video{width:100%;max-height:170px;object-fit:cover;border-radius:10px;background:#000}
+.add-info .add-info-icon{display:grid;flex-shrink:0;place-items:center;width:56px;height:56px;border-radius:10px;background:#2b2b2b}
+.add-info dl{display:grid;gap:7px;margin:0}.add-info dl div{display:flex;justify-content:space-between;gap:12px}.add-info dt{color:#8e8e8e}.add-info dd{margin:0;color:#e4e4e4;text-align:right;overflow-wrap:anywhere}.add-info .node-price{font-size:12.5px;opacity:1;white-space:normal}
+/* Blocos de apoio: lista, anotação e título. */
+.canvas-node.form-note .node-card{border-color:transparent;background:color-mix(in srgb,var(--accent) 16%,#1c1c1c)}.canvas-node.form-note textarea{color:#ececec}
+.canvas-node.form-title .node-card{border-color:transparent;background:none}.canvas-node.form-title textarea{height:76px;padding:8px 4px;color:#f4f4f4;font-size:38px;font-weight:700;line-height:1.15;resize:none}
+.form-list .node-card{display:flex;flex-direction:column}.node-list-count{padding:9px 18px;border-top:1px solid #333;color:#a3a3a3;font-size:11.5px}
+@media(max-width:760px){.add-columns{grid-template-columns:minmax(0,1fr)}.add-info{display:none}}

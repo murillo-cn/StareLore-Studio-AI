@@ -9,7 +9,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { CanvasNode, NodeKind, Project, ReviewStatus, SpacePage } from '../shared/project';
 import { duplicateNodes, FIRST_PAGE, groupNodes, moveToPage, nodesOnPage, onPage, pageOf, removeNodes, removePage, setPages, ungroupNodes } from '../shared/pages';
 import { align, arrange, freeShift, moveUnits, readingOrder, withFrames, type Align, type Arrange, type Box } from './features/canvas/arrange';
-import { promptOf } from '../shared/prompt';
+import { MAX_LINES, expandLists, hasPrompt, linesIn, promptOf, sourcesOf } from '../shared/prompt';
+import type { AddPick } from './features/canvas/AddPanel';
 import { SpaceCosts } from './features/canvas/SpaceCosts';
 import { RunDialog } from './features/canvas/RunDialog';
 import type { PageActions } from './features/canvas/PagesPanel';
@@ -68,7 +69,7 @@ export default function App() {
     const [picked, setPicked] = useState<string[]>([linked || 'generator']);
     const setSelected = useCallback((id: string | null) => setPicked(id ? [id] : []), []);
     const [chosenPage, setChosenPage] = useState<string | null>(null);
-    const [running, setRunning] = useState<string[]>([]);
+    const [running, setRunning] = useState<ReturnType<typeof expandLists> | null>(null);
     const [inspected, setInspected] = useState<string | null>(null);
     const [modelNode, setModelNode] = useState<string | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -143,7 +144,13 @@ export default function App() {
         }
         if (entry) setCatalogModels(models => [...models.filter(item => item.id !== entry.id || item.provider !== entry.provider), entry]);
     };
+    // Bloco ligado a uma lista gasta várias vezes: sempre passa pela confirmação com o total.
+    const confirmRun = (nodes: CanvasNode[]) => {
+        if (nodes.some(node => linesIn(sourcesOf(project, node.id)).length > MAX_LINES)) { setToast(t('Uma lista gera até {count} linhas por vez.', { count: MAX_LINES })); return; }
+        setRunning(expandLists(project, nodes.map(node => { const entry = catalogModels.find(model => model.id === node.model && model.provider === node.provider); return entry ? { ...node, ...modelSettings(entry, node) } : node; }), (node, others) => placeNode(node, others.filter(item => pageOf(project, item) === pageId), others.at(-1)?.id)));
+    };
     const startGeneration = async (node: CanvasNode) => {
+        if (linesIn(sourcesOf(project, node.id)).length) { confirmRun([node]); return; }
         if (!promptOf(project, node)) { setToast(t('Adicione um prompt.')); return; }
         try {
             const settings = await api<ProviderSettings>('/settings');
@@ -161,7 +168,13 @@ export default function App() {
             await generate(node);
         } catch (error) { setToast(error instanceof Error ? error.message : t('Não foi possível carregar os modelos.')); }
     };
-    const add = (kind: NodeKind, point?: CanvasImportPoint, from?: { nodeId: string; direction: 'in' | 'out' }) => { const draft = createNode(kind), left = !from ? 0 : from.direction === 'out' ? 23 : -draft.width - 23, node = point ? placeImportedNodes([draft], pageNodes, { x: point.x + left + draft.width / 2, y: point.y - (from ? 125 : 0) + nodeHeight(draft) / 2 }, null, nodeHeight)[0] : placeNode(draft, pageNodes, selected); update(p => ({ ...p, nodes: [...p.nodes, onPage(p, node, pageId)], edges: from && p.nodes.some(item => item.id === from.nodeId) ? [...p.edges, { id: crypto.randomUUID(), source: from.direction === 'out' ? from.nodeId : node.id, target: from.direction === 'out' ? node.id : from.nodeId }] : p.edges })); setSelected(node.id); if (kind === 'motion')
+    const fresh = ({ kind, form, model, file }: AddPick): CanvasNode => {
+        const base = createNode(kind);
+        if (file) return { ...base, title: (file.generation?.title ?? file.name).slice(0, 200), media: file.url, prompt: file.generation?.basePrompt ?? '', ...(file.kind === 'audio' ? { width: 320 } : {}), ...(file.generation ? { model: file.generation.model, provider: file.generation.provider } : {}) };
+        if (model) return { ...base, ...modelSettings(model, base), model: model.id, provider: model.provider };
+        return form ? { ...base, form, title: t(form === 'list' ? 'Lista' : form === 'note' ? 'Anotação' : 'Título'), ...(form === 'title' ? { width: 480 } : {}) } : base;
+    };
+    const add = (pick: AddPick, point?: CanvasImportPoint, from?: { nodeId: string; direction: 'in' | 'out' }) => { const kind = pick.kind, draft = fresh(pick), left = !from ? 0 : from.direction === 'out' ? 23 : -draft.width - 23, node = point ? placeImportedNodes([draft], pageNodes, { x: point.x + left + draft.width / 2, y: point.y - (from ? 125 : 0) + nodeHeight(draft) / 2 }, null, nodeHeight)[0] : placeNode(draft, pageNodes, selected); update(p => ({ ...p, nodes: [...p.nodes, onPage(p, node, pageId)], edges: from && p.nodes.some(item => item.id === from.nodeId) ? [...p.edges, { id: crypto.randomUUID(), source: from.direction === 'out' ? from.nodeId : node.id, target: from.direction === 'out' ? node.id : from.nodeId }] : p.edges })); setSelected(node.id); if (pick.model) setCatalogModels(models => [...models.filter(item => item.id !== pick.model!.id || item.provider !== pick.model!.provider), pick.model!]); if (pick.form) return; if (kind === 'motion')
         navigate('motion');
     else
         setInspected(node.id); };
@@ -255,10 +268,12 @@ export default function App() {
         } else if (name === 'download') {
             const files = nodes.filter(node => node.media); if (!files.length) { setToast(t('Nenhum bloco da seleção tem arquivo para baixar.')); return; }
             files.forEach((node, index) => setTimeout(() => { const anchor = document.createElement('a'); anchor.href = node.media!; anchor.download = node.title; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; anchor.click(); }, index * 350));
-        } else if (name === 'run') setRunning(nodes.filter(canRun).map(node => node.id));
+        } else if (name === 'run') confirmRun(nodes.filter(canRun));
     };
-    const canRun = (node: CanvasNode) => (node.kind === 'image' || node.kind === 'video') && !node.generatedFrom && !!promptOf(project, node) && (states[node.id]?.generationStatus ?? node.generationStatus) !== 'running';
-    const runMany = async (nodes: CanvasNode[]) => { setRunning([]); if (nodes.length > AT_ONCE) setToast(t('Gerando quatro por vez. Deixe este Space aberto até o fim.')); const queue = [...nodes]; await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let node = queue.shift(); node; node = queue.shift()) await startGeneration(node); })); };
+    const canRun = (node: CanvasNode) => (node.kind === 'image' || node.kind === 'video') && !node.generatedFrom && hasPrompt(project, node) && (states[node.id]?.generationStatus ?? node.generationStatus) !== 'running';
+    const runMany = async ({ runs: nodes, added, edges }: NonNullable<typeof running>) => { setRunning(null);
+        if (added.length) { update(p => ({ ...p, nodes: [...p.nodes, ...added.map(node => onPage(p, node, pageId))], edges: [...p.edges, ...edges.filter(edge => p.nodes.some(item => item.id === edge.source))] })); await new Promise(done => setTimeout(done, 60)); }
+        if (nodes.length > AT_ONCE) setToast(t('Gerando quatro por vez. Deixe este Space aberto até o fim.')); const queue = [...nodes]; await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let node = queue.shift(); node; node = queue.shift()) await startGeneration(node); })); };
     const newPage = (): SpacePage => { let number = pages.length + 1; while (pages.some(page => page.name === t('Página {number}', { number }))) number++; return { id: crypto.randomUUID(), name: t('Página {number}', { number }) }; };
     const pageActions: PageActions = {
         open: openPage,
@@ -408,7 +423,7 @@ export default function App() {
  {referenceTarget && <ReferencePicker key={referenceTarget.id} project={project} target={referenceTarget} onClose={() => setReferenceNode(null)} onToggle={sourceId => toggleReference(referenceTarget.id, sourceId)} onImport={files => upload(files, referenceTarget.id)}/>}
  <BackupDialog open={backupOpen} projectId={project.id} onClose={() => setBackupOpen(false)} beforeBackup={saveCurrentProject} onRestore={id => { location.href = `/space?project=${encodeURIComponent(id)}`; }}/>
  <MotionAssistant open={assistantOpen} onClose={() => setAssistantOpen(false)} project={project} onScene={() => void sync()} onConnect={tab => { setAssistantOpen(false); setSettingsTab(tab); if (tab === 'providers') setSettingsProvider('openrouter'); setSettingsOpen(true); }}/><Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} initialTab={settingsTab} initialProvider={settingsProvider}/><ModelPicker hasReferences={project.edges.some(edge => edge.target === modelNode && project.nodes.some(node => node.id === edge.source && !!node.media))} onConnect={() => { setSettingsTab('providers'); setSettingsOpen(true); }} node={visibleProject.nodes.find(n => n.id === modelNode) ?? null} onClose={() => setModelNode(null)} onSelect={chooseModel}/><ExportDialog mode={mode} selectedId={mode === 'canvas' ? selected : null} onDownload={id => action(id, 'download')} beforeExport={saveCurrentProject} open={exportOpen} onClose={() => setExportOpen(false)} project={project}/>
- {running.length > 0 && <RunDialog nodes={project.nodes.filter(node => running.includes(node.id))} project={project} onClose={() => setRunning([])} onRun={() => void runMany(project.nodes.filter(node => running.includes(node.id)))}/>}
+ {running && running.runs.length > 0 && <RunDialog nodes={running.runs} project={running.project} onClose={() => setRunning(null)} onRun={() => void runMany(running)}/>}
  {previewNode && <MediaPreview key={`${previewNode.id}:${previewNode.media ?? previewNode.artwork ?? ""}`} node={previewNode} onClose={() => setPreview(null)}/>}
  <Modal open={!!historyNode} onOpenChange={o => !o && setHistoryNode(null)} title={t("Histórico")}>{(project.nodes.find(n => n.id === historyNode)?.outputs ?? []).length ? <div className="library-grid">{project.nodes.find(n => n.id === historyNode)?.outputs?.map((url, i) => <a href={url} target="_blank" rel="noopener noreferrer" key={url}>{t("Resultado")} {i + 1}</a>)}</div> : <p className="muted" style={{ fontSize: 13 }}>{t("Nenhum resultado gerado.")}</p>}</Modal><Modal open={rename} onOpenChange={setRename} title={t("Nome do seu projeto")}><form className="form-stack" onSubmit={e => { e.preventDefault(); setRename(false); }}><input aria-label={t("Nome do projeto")} className="text-input" maxLength={120} value={project.name} onChange={e => update(p => ({ ...p, name: e.target.value }))}/><button className="button primary">{t("Salvar nome")}</button></form></Modal>
  <Modal open={help} onOpenChange={setHelp} title={t("Atalhos de teclado")}><div className="keyboard-list"><span>{t("Desfazer")}</span><kbd>⌘ Z</kbd><span>{t("Refazer")}</span><kbd>⌘ ⇧ Z</kbd><span>{t("Duplicar nó")}</span><kbd>⌘ D</kbd><span>{t('Selecionar vários')}</span><kbd>{t('arrastar no fundo')}</kbd><span>{t('Somar à seleção')}</span><kbd>⇧ + {t('clique')}</kbd><span>{t('Selecionar tudo')}</span><kbd>⌘ A</kbd><span>{t('Agrupar')}</span><kbd>⌘ G</kbd><span>{t('Desagrupar')}</span><kbd>⌘ ⇧ G</kbd><span>{t('Ligar em sequência')}</span><kbd>⇧ L</kbd><span>{t('Mover o canvas')}</span><kbd>{t('Espaço + arrastar')}</kbd><span>{t("Excluir nó")}</span><kbd>Delete</kbd><span>{t("Ajustar zoom")}</span><kbd>⌘ + scroll</kbd><span>{t("Desselecionar")}</span><kbd>Esc</kbd></div></Modal>

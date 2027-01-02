@@ -21,7 +21,7 @@ export function ReferencePicker({project,target,onClose,onToggle,onImport}:Props
  const[error,setError]=useState('');
  const input=useRef<HTMLInputElement>(null);
  const connected=new Set(project.edges.filter(edge=>edge.target===target.id).map(edge=>edge.source));
- const nodes=project.nodes.filter(node=>node.id!==target.id&&`${node.title} ${node.prompt}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+ const nodes=project.nodes.filter(node=>node.id!==target.id&&node.form!=='note'&&node.form!=='title'&&`${node.title} ${node.prompt}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
  const importFiles=async(files:File[])=>{
   if(!files.length)return;
   setImporting(true);setError('');
