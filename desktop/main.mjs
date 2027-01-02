@@ -1,6 +1,7 @@
 /** Estúdio IA como aplicativo: abre a janela, pergunta a pasta na primeira vez e liga o servidor local. */
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, utilityProcess } from 'electron';
 import updater from 'electron-updater';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -132,7 +133,12 @@ async function iniciar() {
   atualizar();
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
+// O Claude e o GPT abrem este executável para usar o MCP. Alguns esquecem o ELECTRON_RUN_AS_NODE, e aí o aplicativo inteiro abria sozinho.
+const mcp = process.argv.slice(1).find(item => resolve(item).toLowerCase() === join(programa, 'server', 'mcp.js').toLowerCase());
+if (mcp) {
+  const filho = spawn(process.execPath, [mcp], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'inherit', windowsHide: true });
+  filho.on('error', () => app.exit(1)); filho.on('exit', codigo => app.exit(codigo ?? 0)); app.on('will-quit', () => filho.kill());
+} else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (!janela) return; if (janela.isMinimized()) janela.restore(); janela.focus(); });
   app.on('window-all-closed', () => app.quit());

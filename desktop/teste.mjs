@@ -27,6 +27,12 @@ try {
   const mcp = spawn(command, args, { env: { ...process.env, ...env, NODE_OPTIONS: '' }, stdio: ['pipe', 'pipe', 'ignore'] }); let resposta = '';
   await new Promise((certo, falha) => { const limite = setTimeout(() => falha(new Error(`MCP sem resposta: ${resposta}`)), 15000); mcp.on('error', falha); mcp.stdout.on('data', texto => { resposta += texto; if (resposta.includes('"id":2')) { clearTimeout(limite); certo(); } }); for (const linha of pedido) mcp.stdin.write(`${JSON.stringify(linha)}\n`); }).finally(() => mcp.kill());
   assert.match(resposta, /Projeto pessoal/);
+  // Chamado para o MCP sem o ELECTRON_RUN_AS_NODE, responde do mesmo jeito e não abre janela nem perfil.
+  const outro = join(casa, 'perfil-mcp'), { ELECTRON_RUN_AS_NODE: _, ...semSinal } = { ...process.env, ...env, NODE_OPTIONS: '' }, direto = spawn(command, [...(pronto ? [] : [aqui]), ...args, `--user-data-dir=${outro}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], { env: semSinal, stdio: ['pipe', 'pipe', 'ignore'] }); let semJanela = '';
+  const acabou = new Promise(certo => direto.once('exit', certo));
+  await new Promise((certo, falha) => { const limite = setTimeout(() => falha(new Error(`MCP sem o sinal não respondeu: ${semJanela}`)), 20000); direto.on('error', falha); direto.stdout.on('data', texto => { semJanela += texto; if (semJanela.includes('"id":2')) { clearTimeout(limite); certo(); } }); direto.stdin.write(pedido.map(item => JSON.stringify(item)).join('\n') + '\n'); });
+  assert.match(semJanela, /Projeto pessoal/); assert.equal(existsSync(join(outro, '.onun')), false, 'não ligou o aplicativo'); assert.equal(existsSync(join(outro, 'Session Storage')), false, 'não abriu janela');
+  direto.stdin.end(); await Promise.race([acabou, new Promise((_, falha) => setTimeout(() => falha(new Error('o MCP continuou aberto depois de o assistente sair')), 8000))]);
   // Trocar pasta e cancelar volta para o Estúdio
   await tela.evaluate(() => window.estudioApp.trocarPasta()); await tela.getByText('Pasta em uso').waitFor(); await tela.getByRole('button', { name: 'Cancelar' }).click(); await tela.getByText('Crie o primeiro projeto').waitFor();
   await app.close();

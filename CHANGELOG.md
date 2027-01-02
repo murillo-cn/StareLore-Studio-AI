@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.15.1 (2027-01-02)
+
+- Corrigido: o Estúdio abria sozinho quando o Codex consultava as ferramentas dele. Chamado para o MCP, o aplicativo não abre mais janela.
+
 ## 1.15.0 (2027-01-02)
 
 - Em Configurações, Claude e GPT: ative e desative o Estúdio no Claude Code e no Codex com um clique. Eles passam a criar projetos, montar Spaces, ver preços e organizar pelo MCP, com a sua conta.
