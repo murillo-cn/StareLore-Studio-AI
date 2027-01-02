@@ -15,6 +15,7 @@ const record = (value: unknown): Json => value && typeof value === 'object' && !
 const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const LINKS: Record<ModelProvider, string> = { higgsfield: 'https://console.higgsfield.ai/', magnific: 'https://www.magnific.com/', vidlab: 'https://vidlab.ai/', openrouter: 'https://openrouter.ai/settings/credits' };
 const savedSchema = z.partialRecord(providerSchema, z.object({ amount: z.number().min(0), at: z.string() }));
+const mcpRequest = z.object({ id: z.enum(ASSISTANT_IDS), on: z.boolean() });
 const setupRequest = z.object({ id: z.enum(ASSISTANT_IDS), step: z.enum(['instalar', 'entrar']) });
 export const typedBalance = z.object({ provider: z.enum(['higgsfield', 'openrouter']), amount: z.number().finite().min(0).max(1_000_000).nullable() });
 
@@ -62,6 +63,8 @@ export class Accounts {
     const checkedAt = new Date(this.cache.at).toISOString(), [providers, assistants] = await Promise.all([this.cache.list, this.assistants.accounts(fresh)]);
     return { providers, assistants, checkedAt };
   }
+  mcp() { return Promise.all(ASSISTANT_IDS.map(id => this.assistants.mcp(id))); }
+  async setMcp(input: unknown) { const { id, on } = mcpRequest.parse(input); return this.assistants.setMcp(id, on); }
   async setup(input: unknown) { const { id, step } = setupRequest.parse(input); await this.assistants.setup(id, step); }
   forget() { this.cache = undefined; }
 }

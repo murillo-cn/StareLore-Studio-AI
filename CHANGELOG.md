@@ -2,6 +2,10 @@
 
 Toda função nova é uma versão nova. O backup da anterior vai para `Versoes`, na pasta de trabalho.
 
+## 1.15.0 (2027-01-02)
+
+- Em Configurações, Claude e GPT: ative e desative o Estúdio no Claude Code e no Codex com um clique. Eles passam a criar projetos, montar Spaces, ver preços e organizar pelo MCP, com a sua conta.
+
 ## 1.14.0 (2027-01-01)
 
 - Space: preço no botão de cada bloco e painel com os gastos do Space. Space no Início abre a lista de todos os Spaces. Nova aba abre no último projeto, com atalhos e arquivos recentes. Em Layout, escolha o painel de criar à esquerda, à direita, em cima ou embaixo. Corrigido: botões da janela cobrindo o arquivo aberto e nomes cortados.

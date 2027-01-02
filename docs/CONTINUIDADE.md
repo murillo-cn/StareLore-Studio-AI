@@ -174,6 +174,7 @@ O mapa dos arquivos está no CLAUDE.md. Aqui, as decisões que não são óbvias
 - O Projeto pessoal é criado pelo servidor e não vai para a Lixeira.
 
 **Provedores**
+- Claude e GPT operando o Estúdio: Configurações › Claude e GPT ativa e desativa o MCP com os comandos oficiais `mcp get`, `mcp add` e `mcp remove` (`server/assistants.ts`; o que é gravado vem de `server/mcpConfig.ts`). O Estúdio não abre o arquivo de configuração deles. Estado `outro` = aponta para outra instalação.
 - Space: o preço no botão de cada bloco vem de `NodePrice.tsx` (só consulta bloco visível, três por vez, guarda 5 minutos). Os gastos vêm de `/costs?space=` e acompanham o Space quando ele muda de projeto; exceção: mover o Space principal cria outro id, e o histórico fica com o antigo.
 - Onde se cria: ferramentas do Início usam o projeto pessoal; Nova aba usa o último projeto aberto. Space abre a lista (`spaces`), com filtro de projeto.
 - Lado do painel de criar: `side` nas preferências, escolhido em Layout; no celular fica sempre embaixo. No aplicativo, nada pode ficar nos 47px de cima à direita: são os botões da janela.

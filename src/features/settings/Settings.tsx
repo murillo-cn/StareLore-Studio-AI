@@ -4,7 +4,7 @@ import { Modal } from '../../components/ui';
 import { api } from '../../lib/api';
 import { t } from '../../lib/i18n';
 import { PROVIDER_IDS, PROVIDER_NAMES, type AssistantId, type ModelProvider } from '../../../shared/modelCatalog';
-import type { Accounts } from '../../../shared/studio';
+import type { Accounts, AssistantMcp } from '../../../shared/studio';
 import { ProviderLogo } from '../../components/ProviderLogo';
 import { Limits, assistantState, balanceText } from '../studio/Accounts';
 import { BRANDS, SWATCHES, setTheme, useTheme, type Brand } from '../../lib/theme';
@@ -84,10 +84,25 @@ function Assistants() {
       {waiting === id && <small role="status">{t('Continue na janela que abriu. Esta tela atualiza sozinha.')}</small>}
       <details className="settings-more"><summary>{t('Fazer pelo terminal')}</summary>{!account.installed && <Command text={program.install}/>}<Command text={program.login}/><a href={program.page} target="_blank" rel="noopener noreferrer">{t('Ajuda para instalar')}<Icon name="arrow" size={12}/></a></details></>}</div>; })}</div>{error && <p className="inline-error" role="alert">{error}</p>}<button className="button" disabled={busy} onClick={check}>{busy ? t('Verificando…') : t('Verificar de novo')}</button></>;
 }
+/** Liga o Estúdio no Claude e no GPT: eles passam a operar o aplicativo pelas ferramentas do MCP. */
+function Operators() {
+  const [items, setItems] = useState<AssistantMcp[] | null>(null), [busy, setBusy] = useState<AssistantId | null>(null), [changed, setChanged] = useState<AssistantMcp | null>(null), [error, setError] = useState('');
+  const fail = (cause: unknown) => setError(cause instanceof Error ? cause.message : t('Não foi possível concluir.'));
+  useEffect(() => { let active = true; const load = () => void api<{ assistants: AssistantMcp[] }>('/studio/accounts/mcp').then(result => { if (active) setItems(result.assistants); }).catch(cause => { if (active) fail(cause); }); load(); window.addEventListener('focus', load); return () => { active = false; window.removeEventListener('focus', load); }; }, []);
+  const change = async (id: AssistantId, on: boolean) => { setError(''); setChanged(null); setBusy(id); try { const next = await api<AssistantMcp>('/studio/accounts/mcp', { method: 'POST', body: JSON.stringify({ id, on }) }); setItems(list => list?.map(item => item.id === id ? next : item) ?? null); setChanged(next); } catch (cause) { fail(cause); } finally { setBusy(null); } };
+  return <><h3>{t('Claude e GPT operando o Estúdio')}</h3><p>{t('Ative para pedir direto no Claude Code ou no Codex: criar projetos, montar Spaces, ver preços, gerar e organizar. Usa a sua conta, sem chave, e funciona com o Estúdio aberto.')}</p>
+    <ul className="settings-operators">{(['claude', 'gpt'] as const).map(id => { const item = items?.find(value => value.id === id), on = item?.state === 'ligado', program = id === 'claude' ? 'Claude Code' : 'Codex';
+      return <li key={id}><ProviderLogo provider={id}/><span><strong>{program}</strong><small className={on ? 'settings-on' : ''}>{!item ? error ? '—' : t('Verificando…') : item.error ? t(item.error) : !item.installed ? t('Instale o programa acima primeiro.') : on ? t('Ativado') : item.state === 'outro' ? t('Ativado para outra instalação do Estúdio') : t('Desativado')}</small></span>
+        {item?.state === 'outro' && <button className="button" disabled={!!busy} onClick={() => void change(id, false)}>{t('Desativar')}</button>}
+        <button className="button" disabled={!item?.installed || !!busy} aria-label={`${on ? t('Desativar') : item?.state === 'outro' ? t('Usar esta') : t('Ativar')} ${program}`} onClick={() => void change(id, !on)}>{busy === id ? t('Aguarde…') : on ? t('Desativar') : item?.state === 'outro' ? t('Usar esta') : t('Ativar')}</button></li>; })}</ul>
+    {changed && <p className="settings-operators-note" role="status">{changed.state === 'ligado' ? t('Pronto. Feche e abra o {name}, e peça: "liste meus projetos do Estúdio".', { name: changed.id === 'claude' ? 'Claude Code' : 'Codex' }) : t('Desativado. Conversas que já estavam abertas só perdem o acesso quando você fechar o {name}.', { name: changed.id === 'claude' ? 'Claude Code' : 'Codex' })}</p>}
+    {error && <p className="inline-error" role="alert">{t(error)}</p>}
+    <p>{t('Gerar gasta crédito de verdade. O Estúdio orienta a IA a mostrar o preço e esperar o seu ok, mas confira antes de aprovar.')}</p></>;
+}
 function Connection() {
   const [config, setConfig] = useState(''), [copied, setCopied] = useState(false);
   useEffect(() => { api('/mcp/config').then(value => setConfig(JSON.stringify(value, null, 2))).catch(() => undefined); }, []);
-  return <div className="mcp-content"><Assistants/><h3>{t('Claude operando o Estúdio')}</h3><p>{t('O Claude opera o Estúdio com a sua própria conta: cria projetos, estima, gera e organiza. Não precisa de chave.')}</p><p>{t('No Claude Code, abra a pasta do programa: já vem conectado. Em outro aplicativo, cole a configuração abaixo.')}</p><pre tabIndex={0} aria-label={t('Configuração MCP')}>{config}</pre><button className="button" disabled={!config} onClick={async () => { await navigator.clipboard.writeText(config); setCopied(true); }}><Icon name={copied ? 'check' : 'copy'} size={15}/>{copied ? t('Copiado') : t('Copiar configuração')}</button></div>;
+  return <div className="mcp-content"><Assistants/><Operators/><details className="settings-more"><summary>{t('Conectar em outro programa')}</summary><p>{t('Cole esta configuração em qualquer programa que aceite MCP.')}</p><pre tabIndex={0} aria-label={t('Configuração MCP')}>{config}</pre><button className="button" disabled={!config} onClick={async () => { await navigator.clipboard.writeText(config); setCopied(true); }}><Icon name={copied ? 'check' : 'copy'} size={15}/>{copied ? t('Copiado') : t('Copiar configuração')}</button></details></div>;
 }
 /** `general` e `folder` só existem no Estúdio; o Space e o Motion usam as outras. */
 export function Settings({ open, onClose, initialTab = 'providers', initialProvider = 'openrouter', general, folder }: { open: boolean; onClose: () => void; initialTab?: SettingsTab; initialProvider?: Provider; general?: ReactNode; folder?: ReactNode }) {

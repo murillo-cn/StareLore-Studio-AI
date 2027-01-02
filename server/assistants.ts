@@ -4,8 +4,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { ASSISTANT_IDS, ASSISTANT_NAMES, type AssistantId } from '../shared/modelCatalog.js';
-import type { AssistantAccount, UsageLimit } from '../shared/studio.js';
+import type { AssistantAccount, AssistantMcp, UsageLimit } from '../shared/studio.js';
 import { HttpError } from './errors.js';
+import { MCP_NAME, mcpConfig, type McpServerConfig } from './mcpConfig.js';
 import { openTerminal, setupScript, type SetupStep } from './terminal.js';
 
 // O Estúdio chama o programa oficial que a pessoa já instalou e em que já entrou. Ele nunca lê, copia ou guarda o login.
@@ -93,6 +94,39 @@ export class Assistants {
     return account;
   }
   accounts(fresh = false) { return Promise.all(ASSISTANT_IDS.map(id => this.account(id, fresh))); }
+
+  /** O Estúdio está na lista de MCPs deste programa? Quem responde é o próprio programa. */
+  async mcp(id: AssistantId, config: McpServerConfig = mcpConfig()): Promise<AssistantMcp> {
+    const program = this.find(id);
+    if (!program) return { id, installed: false, state: 'desligado' };
+    try {
+      const { code, text } = await this.collect(program, ['mcp', 'get', MCP_NAME, ...(id === 'gpt' ? ['--json'] : [])], '', 30_000);
+      if (code !== 0) return { id, installed: true, state: 'desligado' };
+      let same: boolean;
+      if (id === 'gpt') {
+        const saved = parse(text.slice(Math.max(0, text.indexOf('{')))), transport = record(saved.transport), env = record(transport.env);
+        same = saved.enabled !== false && transport.command === config.command && JSON.stringify(transport.args) === JSON.stringify(config.args) && Object.entries(config.env).every(([name, value]) => env[name] === value);
+      } else {
+        const lines = text.split(/\r?\n/).map(line => line.trim());
+        same = [`Command: ${config.command}`, `Args: ${config.args.join(' ')}`, ...Object.entries(config.env).map(([name, value]) => `${name}=${value}`)].every(line => lines.includes(line));
+      }
+      return { id, installed: true, state: same ? 'ligado' : 'outro' };
+    } catch { return { id, installed: true, state: 'desligado', error: `Não consegui falar com o programa do ${ASSISTANT_NAMES[id]} neste computador.` }; }
+  }
+  /** Liga ou desliga pelos comandos oficiais `mcp add` e `mcp remove`. O Estúdio não abre o arquivo de configuração deles. */
+  async setMcp(id: AssistantId, on: boolean, config: McpServerConfig = mcpConfig()): Promise<AssistantMcp> {
+    const program = this.find(id), name = ASSISTANT_NAMES[id];
+    if (!program) throw new HttpError(409, `Instale o ${name} primeiro.`, 'assistant_missing');
+    const scope = id === 'claude' ? ['-s', 'user'] : [], run = (args: string[]) => this.collect(program, ['mcp', ...args], '', 30_000).catch(() => undefined);
+    const before = await this.mcp(id, config);
+    if (before.error) throw new HttpError(502, before.error, 'assistant_failed');
+    if (before.state === (on ? 'ligado' : 'desligado')) return before;
+    if (before.state !== 'desligado') await run(['remove', ...scope, MCP_NAME]);
+    if (on) await run(['add', ...scope, MCP_NAME, ...Object.entries(config.env).flatMap(([key, value]) => [id === 'claude' ? '-e' : '--env', `${key}=${value}`]), '--', config.command, ...config.args]);
+    const now = await this.mcp(id, config);
+    if (now.state !== (on ? 'ligado' : 'desligado')) throw new HttpError(502, `O ${name} não aceitou ${on ? 'ativar' : 'desativar'} o Estúdio. Tente de novo.`, 'assistant_failed');
+    return now;
+  }
 
   private async read(id: AssistantId): Promise<AssistantAccount> {
     const program = this.find(id);

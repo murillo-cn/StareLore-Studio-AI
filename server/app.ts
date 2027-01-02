@@ -2,12 +2,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createReadStream, readFileSync } from 'node:fs';
 import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { extname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { validateMotionScene, type MotionLayer } from '../shared/motion.js';
 import { Accounts } from './accounts.js';
 import { Assistants } from './assistants.js';
+import { MCP_NAME, mcpConfig } from './mcpConfig.js';
 import { Credentials, providerSchema } from './credentials.js';
 import { HttpError, publicError } from './errors.js';
 import { GenerationJobs } from './jobs.js';
@@ -99,8 +99,7 @@ export function createApp(options: AppOptions = {}) {
       const path = url.pathname;
       const method = request.method;
       if (method === 'GET' && path === '/api/health') return json(response, 200, { status: 'ok', runtime: 'local', version: VERSION, persistence: 'filesystem', mcp: 'stdio', render: 'chromium-ffmpeg', capabilities: ['project-revisions', 'project-folders', 'portable-zip-backups', 'portable-onun-projects', 'backup-restore', 'atomic-batch', 'canvas-graph', 'scene-layers', 'keyframe-timeline', 'custom-html-css-gsap', 'asset-import', 'provider-generation', 'render-queue'], limits: { projectBytes: 20000000, nodes: 3000, layers: 200, batchOperations: 200, concurrentGeneration: 8, queuedRenders: 4 } });
-      if (method === 'GET' && path === '/api/mcp/config' && process.env.ESTUDIO_DESKTOP) return json(response, 200, { mcpServers: { 'starelore-studio': { command: process.execPath, args: [fileURLToPath(new URL('./mcp.js', import.meta.url))], env: { ELECTRON_RUN_AS_NODE: '1', ONUN_RUNTIME_URL: `http://127.0.0.1:${process.env.ONUN_PORT || 4318}` } } } });
-      if (method === 'GET' && path === '/api/mcp/config') return json(response, 200, { mcpServers: { 'starelore-studio': { command: process.execPath, args: ['--import', import.meta.resolve('tsx'), fileURLToPath(new URL('./mcp.ts', import.meta.url))], env: { ONUN_RUNTIME_URL: `http://127.0.0.1:${process.env.ONUN_PORT || 4318}` } } } });
+      if (method === 'GET' && path === '/api/mcp/config') return json(response, 200, { mcpServers: { [MCP_NAME]: mcpConfig() } });
       if (path.startsWith('/api/studio/')) { const result = await studio(request, url); if (result) return json(response, result.status, result.body); }
       const trashed = method === 'GET' && /^\/api\/studio\/trash\/([A-Za-z0-9_-]+)$/.exec(path);
       if (trashed) { const file = await library.openTrash(trashed[1]); response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox"); return await serveFile(request, response, file); }

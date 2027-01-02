@@ -51,6 +51,8 @@ export function createStudioRoutes({ store, library, generation, providers, acco
       catch (error) { if (error instanceof HttpError && error.code?.startsWith('price_')) return ok({ cost: null, error: error.message }); throw error; }
     }
     if (path === '/accounts' && method === 'GET') return ok(await accounts.list(url.searchParams.has('fresh')));
+    if (path === '/accounts/mcp' && method === 'GET') return ok({ assistants: await accounts.mcp() });
+    if (path === '/accounts/mcp' && method === 'POST') return ok(await accounts.setMcp(await readJson(request)));
     if (path === '/accounts/setup' && method === 'POST') { await accounts.setup(await readJson(request)); return ok({ opened: true }); }
     if (path === '/accounts/balance' && method === 'PUT') { await accounts.type(await readJson(request)); return ok(await accounts.list()); }
     if (path === '/open-folder' && method === 'POST') { const input = z.object({ projectId: z.string().optional(), trash: z.boolean().optional() }).parse(await readJson(request)); const trash = join(store.directory, 'Lixeira'); if (input.trash) await mkdir(trash, { recursive: true }); openFolder(input.trash ? trash : input.projectId ? store.project(input.projectId).path : store.directory); return ok({ ok: true }); }
